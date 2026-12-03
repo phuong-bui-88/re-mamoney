@@ -5,6 +5,7 @@ import { render, screen, waitFor } from '@testing-library/react-native';
 import App from '@/App';
 import { useAuthStore } from '@store/index';
 import firebaseService from '@services/firebase';
+import * as deviceUsersService from '@services/deviceUsers';
 
 jest.mock('@react-navigation/native', () => {
   const React = require('react');
@@ -104,6 +105,7 @@ jest.mock('@screens/EditTransactionScreen', () => {
 
 jest.mock('@services/deviceUsers', () => ({
   getDeviceUsers: jest.fn(() => Promise.resolve([])),
+  saveDeviceUser: jest.fn(() => Promise.resolve()),
 }));
 
 jest.mock('@utils/device', () => ({
@@ -149,6 +151,57 @@ describe('App (native-stack migration)', () => {
     await waitFor(() => expect(screen.getByTestId('home-screen')).toBeTruthy());
     expect(screen.getByTestId('transactions-screen')).toBeTruthy();
     expect(screen.queryByTestId('login-screen')).toBeNull();
+  });
+
+  it('persists the signed-in user as a device account', async () => {
+    const authedUser = { id: 'u1', email: 'test@test.com', displayName: 'Test' };
+    (firebaseService.onAuthStateChanged as jest.Mock).mockImplementation((cb) => {
+      cb(authedUser);
+      return jest.fn();
+    });
+    render(<App />);
+
+    await waitFor(() =>
+      expect(deviceUsersService.saveDeviceUser).toHaveBeenCalledWith(
+        'device-1',
+        'u1',
+        'test@test.com',
+        'Test'
+      )
+    );
+    await waitFor(() => expect(deviceUsersService.getDeviceUsers).toHaveBeenCalledWith('device-1'));
+  });
+
+  it('swallows device-account save failures without breaking auth', async () => {
+    const authedUser = { id: 'u1', email: 'test@test.com', displayName: 'Test' };
+    (firebaseService.onAuthStateChanged as jest.Mock).mockImplementation((cb) => {
+      cb(authedUser);
+      return jest.fn();
+    });
+    (deviceUsersService.saveDeviceUser as jest.Mock).mockRejectedValueOnce(new Error('save boom'));
+
+    render(<App />);
+
+    await waitFor(() => expect(screen.getByTestId('home-screen')).toBeTruthy());
+    // Let the rejected saveDeviceUser promise settle through its .catch(() => {}).
+    await waitFor(() => expect(deviceUsersService.saveDeviceUser).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(useAuthStore.getState().user).toEqual(authedUser);
+  });
+
+  it('logs when the pending Google redirect result fails', async () => {
+    const errorSpy = jest.spyOn(console, 'error');
+    (firebaseService.getGoogleRedirectResult as jest.Mock).mockRejectedValue(
+      new Error('redirect boom')
+    );
+
+    render(<App />);
+
+    await waitFor(() =>
+      expect(errorSpy).toHaveBeenCalledWith('Google redirect sign-in failed:', expect.any(Error))
+    );
+    errorSpy.mockRestore();
+    (firebaseService.getGoogleRedirectResult as jest.Mock).mockResolvedValue(null);
   });
 
   it('does not throw InteractionManager error on mount', async () => {

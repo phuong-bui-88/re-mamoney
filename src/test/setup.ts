@@ -8,6 +8,10 @@ jest.mock('@services/firebase', () => ({
     initialize: jest.fn(),
     signUp: jest.fn(),
     signIn: jest.fn(),
+    signInWithGooglePopup: jest.fn(),
+    signInWithGoogleIdToken: jest.fn(),
+    signInWithGoogleRedirect: jest.fn(() => new Promise(() => {})),
+    getGoogleRedirectResult: jest.fn(() => Promise.resolve(null)),
     signOut: jest.fn(),
     onAuthStateChanged: jest.fn((callback) => callback(null)),
     addTransaction: jest.fn(),
@@ -132,6 +136,23 @@ jest.mock('@react-native-vector-icons/ionicons', () => {
     },
   };
 });
+
+// Mock expo-auth-session Google provider (native module)
+jest.mock('expo-auth-session/providers/google', () => ({
+  useIdTokenAuthRequest: jest.fn(() => [null, null, jest.fn()]),
+}));
+
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  ExecutionEnvironment: { Bare: 'bare', Standalone: 'standalone', StoreClient: 'storeClient' },
+  default: { executionEnvironment: 'bare', expoConfig: {} },
+}));
+
+jest.mock('expo-web-browser', () => ({
+  maybeCompleteAuthSession: jest.fn(),
+  openAuthSessionAsync: jest.fn(),
+  WebBrowserPresentationStyle: {},
+}));
 
 // Mock expo-clipboard
 jest.mock('expo-clipboard', () => ({

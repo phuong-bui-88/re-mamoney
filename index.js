@@ -1,5 +1,9 @@
 import { registerRootComponent } from 'expo';
+import * as WebBrowser from 'expo-web-browser';
 import App from './src/App';
+
+// Required for expo-auth-session redirect flows (Google sign-in on native).
+WebBrowser.maybeCompleteAuthSession();
 
 if (typeof window !== 'undefined') {
   const originalError = console.error;

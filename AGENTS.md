@@ -206,11 +206,16 @@ Before declaring any UI or behavioral change "done":
   unverifiable area.
 - **Update `features.md` status for every feature you verified** (pass or
   fail) — the map is the record of what has been proven in the running app.
+- **Run the `drawing-and-test` closing ritual** before reporting done: the
+  Current vs Expected diagram, one test per distinct behavior, and the actual
+  test results. Applies to every finished task, not only plan-mode work.
 
 The `verify` skill (`.claude/skills/verify/`, mirrored for opencode in
 `.opencode/skills/verify/`) has the full workflow and `features.md`, the feature
 map of how to reach each screen. Update `features.md` when you change UI,
-routes, labels, or testIDs.
+routes, labels, or testIDs. The `drawing-and-test` skill
+(`.claude/skills/drawing-and-test/`, mirrored in `~/.agents/skills/` and
+`.opencode/skills/`) defines the closing ritual.
 
 ## Verification Gate (Stop hook)
 
