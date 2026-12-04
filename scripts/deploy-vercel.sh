@@ -79,6 +79,19 @@ step "Pulling $TARGET env vars and project settings"
 $VERCEL pull --yes --environment="$TARGET" "${TOKEN_ARGS[@]}" >/dev/null
 ok "Env pulled"
 
+# EXPO_PUBLIC_* values are inlined by `expo export`, so a var missing from the
+# Vercel project ships as an empty string (e.g. no Google client ID → mobile
+# login silently falls back to the redirect flow that loses state on iOS).
+PULLED_ENV=".vercel/.env.${TARGET}.local"
+MISSING_VARS=()
+for VAR in EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID EXPO_PUBLIC_GITHUB_TOKEN; do
+  grep -q "^${VAR}=." "$PULLED_ENV" || MISSING_VARS+=("$VAR")
+done
+if [ "${#MISSING_VARS[@]}" -gt 0 ]; then
+  echo -e "${YELLOW}⚠ Missing/empty in Vercel $TARGET env: ${MISSING_VARS[*]}${NC}"
+  echo -e "${YELLOW}  Add them with: vercel env add <NAME> --environment $TARGET  (values are in .env.local)${NC}"
+fi
+
 # --- Build ---
 if [ -f "$ENV_LOCAL" ]; then
   mv "$ENV_LOCAL" "$ENV_BACKUP"
