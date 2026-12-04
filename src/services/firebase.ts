@@ -72,6 +72,41 @@ class FirebaseService {
     return user;
   }
 
+  async signInWithGooglePopup(): Promise<User> {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    const userCredential = await auth.signInWithPopup(provider);
+    if (!userCredential.user) throw new Error('Google sign in failed - no user returned');
+    return this.toUser(userCredential.user);
+  }
+
+  async signInWithGoogleRedirect(): Promise<void> {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    await auth.signInWithRedirect(provider);
+  }
+
+  async getGoogleRedirectResult(): Promise<User | null> {
+    const result = await auth.getRedirectResult();
+    return result?.user ? this.toUser(result.user) : null;
+  }
+
+  async signInWithGoogleIdToken(idToken: string): Promise<User> {
+    const credential = firebase.auth.GoogleAuthProvider.credential(idToken);
+    const userCredential = await auth.signInWithCredential(credential);
+    if (!userCredential.user) throw new Error('Google sign in failed - no user returned');
+    return this.toUser(userCredential.user);
+  }
+
+  private toUser(firebaseUser: firebase.User): User {
+    return {
+      id: firebaseUser.uid,
+      email: firebaseUser.email || '',
+      displayName: firebaseUser.displayName || undefined,
+      photoURL: firebaseUser.photoURL || undefined,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+  }
+
   async signOut(): Promise<void> {
     await auth.signOut();
   }

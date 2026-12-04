@@ -16,7 +16,7 @@ import { getDeviceId } from '@utils/device';
 import { installNoPageScroll, useWebKeyboard } from '@utils/useWebKeyboard';
 import { useAuthStore } from '@store/index';
 import { useNavigation } from '@react-navigation/native';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -123,6 +123,7 @@ function HomeTabNavigator() {
 export default function App(): React.ReactElement {
   const { user, setUser, setSelectedUser, setSavedAccounts } = useAuthStore();
   const [isInitializing, setIsInitializing] = useState(true);
+  const savedDeviceUserId = useRef<string | null>(null);
   const { visibleHeight, visibleTop } = useWebKeyboard();
   // Load the icon font explicitly: on web, Expo's dynamic font loading is unavailable,
   // so without this every Ionicons glyph renders as an empty box.
@@ -149,9 +150,37 @@ export default function App(): React.ReactElement {
           setUser(authUser);
           if (authUser) {
             setSelectedUser(authUser);
+            // Persist the device account for every auth path (email, Google
+            // popup/redirect, session restore). saveDeviceUser is an idempotent
+            // upsert, so repeat emissions for the same user are skipped.
+            if (authUser.id !== savedDeviceUserId.current) {
+              savedDeviceUserId.current = authUser.id;
+              (async () => {
+                const deviceId = await getDeviceId();
+                await deviceUsersService.saveDeviceUser(
+                  deviceId,
+                  authUser.id,
+                  authUser.email,
+                  authUser.displayName
+                );
+                setSavedAccounts(await deviceUsersService.getDeviceUsers(deviceId));
+              })().catch(() => {});
+            }
+          } else {
+            savedDeviceUserId.current = null;
           }
           setIsInitializing(false);
         });
+
+        // Complete a pending Google redirect sign-in (mobile web / popup-blocked
+        // fallback). Must run after the auth listener is attached so the signed-in
+        // user flows through onAuthStateChanged like every other auth path.
+        useAuthStore
+          .getState()
+          .completeGoogleRedirect()
+          .catch((redirectError) =>
+            console.error('Google redirect sign-in failed:', redirectError)
+          );
 
         return () => {
           unsubscribe();

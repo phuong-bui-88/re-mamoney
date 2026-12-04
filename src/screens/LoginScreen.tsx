@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
-import { View, TextInput, TouchableOpacity, Text, StyleSheet, Alert } from 'react-native';
+import { View, TextInput, TouchableOpacity, Text, StyleSheet, Platform } from 'react-native';
 import { useAuthStore } from '@store/index';
-import { getDeviceId } from '@utils/device';
-import { saveDeviceUser, getDeviceUsers } from '@services/deviceUsers';
+import GoogleSignInButton from '@components/GoogleSignInButton';
 import { C } from '@theme/colors';
 
 export const styles = StyleSheet.create({
@@ -26,6 +25,22 @@ export const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     padding: 20,
+  },
+  debugDomain: {
+    color: C.textMuted,
+    fontSize: 11,
+    marginTop: 20,
+    textAlign: 'center',
+  },
+  divider: {
+    color: C.textMuted,
+    marginBottom: 15,
+    textAlign: 'center',
+  },
+  errorText: {
+    color: C.red,
+    marginBottom: 15,
+    textAlign: 'center',
   },
   input: {
     borderColor: C.border,
@@ -52,36 +67,31 @@ export default function LoginScreen(): React.ReactElement {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLogin, setIsLogin] = useState(true);
-  const { signIn, signUp, isLoading, setSavedAccounts } = useAuthStore();
+  const { signIn, signUp, isLoading, error, setError, clearError } = useAuthStore();
 
   const handleAuth = async () => {
     if (!email || !password) {
-      Alert.alert('Error', 'Please fill in all fields');
+      setError('Please fill in all fields');
       return;
     }
 
+    clearError();
     try {
       if (isLogin) {
         await signIn(email, password);
       } else {
         await signUp(email, password);
       }
-
-      const storedUser = useAuthStore.getState().user;
-      if (storedUser) {
-        const deviceId = await getDeviceId();
-        await saveDeviceUser(deviceId, storedUser.id, storedUser.email, storedUser.displayName);
-        const accounts = await getDeviceUsers(deviceId);
-        setSavedAccounts(accounts);
-      }
-    } catch (error) {
-      Alert.alert('Error', (error as Error).message);
+    } catch (err) {
+      setError((err as Error).message);
     }
   };
 
   return (
     <View style={styles.container}>
       <Text style={styles.title}>{isLogin ? 'Sign In' : 'Sign Up'}</Text>
+
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
       <TextInput
         style={styles.input}
@@ -110,9 +120,17 @@ export default function LoginScreen(): React.ReactElement {
         <Text style={styles.buttonText}>{isLogin ? 'Sign In' : 'Sign Up'}</Text>
       </TouchableOpacity>
 
+      <Text style={styles.divider}>or</Text>
+
+      <GoogleSignInButton />
+
       <Text style={styles.toggleText} onPress={() => setIsLogin(!isLogin)}>
         {isLogin ? "Don't have an account? Sign Up" : 'Already have an account? Sign In'}
       </Text>
+
+      {Platform.OS === 'web' && typeof window !== 'undefined' ? (
+        <Text style={styles.debugDomain}>Sign-in domain: {window.location.origin}</Text>
+      ) : null}
     </View>
   );
 }

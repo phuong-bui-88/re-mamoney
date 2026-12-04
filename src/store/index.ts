@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { Transaction, User, TransactionFilter, DeviceUser } from '@/types';
 import { getMonthStart, getMonthEnd } from '@utils/currency';
 import firebaseService from '@services/firebase';
+import { authErrorText } from '@utils/authError';
 import * as deviceUsersService from '@services/deviceUsers';
 
 function filterByPeriod(
@@ -22,6 +23,21 @@ function filterByPeriod(
   return filtered;
 }
 
+function logRedirectDiagnostics(): void {
+  if (typeof window === 'undefined') return;
+  console.info('[GoogleSignIn] return URL:', window.location?.href);
+  try {
+    window.sessionStorage.setItem('__probe__', '1');
+    window.sessionStorage.removeItem('__probe__');
+    const firebaseKeys = Object.keys(window.sessionStorage).filter((k) =>
+      k.toLowerCase().includes('firebase')
+    );
+    console.info('[GoogleSignIn] sessionStorage OK; firebase keys:', firebaseKeys);
+  } catch (error) {
+    console.warn('[GoogleSignIn] sessionStorage unavailable:', error);
+  }
+}
+
 function computeTotals(transactions: Transaction[]) {
   const totalIncome = transactions
     .filter((t) => t.type === 'income')
@@ -40,6 +56,10 @@ interface AuthStore {
   error: string | null;
   signUp: (email: string, password: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: (idToken?: string) => Promise<void>;
+  signInWithGoogleRedirect: () => Promise<void>;
+  completeGoogleRedirect: () => Promise<void>;
+  setError: (message: string | null) => void;
   signOut: () => Promise<void>;
   setUser: (user: User | null) => void;
   setSelectedUser: (user: User | null) => void;
@@ -76,6 +96,52 @@ export const useAuthStore = create<AuthStore>((set) => ({
       set({ error: (error as Error).message, isLoading: false });
       throw error;
     }
+  },
+
+  signInWithGoogle: async (idToken?: string) => {
+    set({ isLoading: true, error: null });
+    try {
+      const user = idToken
+        ? await firebaseService.signInWithGoogleIdToken(idToken)
+        : await firebaseService.signInWithGooglePopup();
+      set({ user, selectedUser: user, isLoading: false });
+    } catch (error) {
+      set({ error: (error as Error).message, isLoading: false });
+      throw error;
+    }
+  },
+
+  signInWithGoogleRedirect: async () => {
+    set({ isLoading: true, error: null });
+    // auth.signInWithRedirect never resolves on success — the browser navigates
+    // away and returns `new Promise(() => {})`. Attach the rejection handler
+    // separately and release isLoading immediately so a failed origin check
+    // can't leave the button stuck on a spinner.
+    firebaseService.signInWithGoogleRedirect().catch((error) => {
+      console.error('[GoogleSignIn] redirect failed', error);
+      set({ error: authErrorText(error), isLoading: false });
+    });
+    set({ isLoading: false });
+  },
+
+  completeGoogleRedirect: async () => {
+    try {
+      logRedirectDiagnostics();
+      const user = await firebaseService.getGoogleRedirectResult();
+      if (user) {
+        set({ user, selectedUser: user, error: null });
+      } else {
+        console.info('[GoogleSignIn] redirect completed with no user');
+      }
+    } catch (error) {
+      console.error('[GoogleSignIn] redirect result failed', error);
+      set({ error: authErrorText(error) });
+      throw error;
+    }
+  },
+
+  setError: (message: string | null) => {
+    set({ error: message });
   },
 
   signOut: async () => {

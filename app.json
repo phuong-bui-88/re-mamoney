@@ -30,6 +30,10 @@
         "projectId": "6bfd6059-ceb5-461b-8768-50e1be8a7155"
       }
     },
-    "owner": "phuongbui1988"
+    "owner": "phuongbui1988",
+    "scheme": "mamoney",
+    "plugins": [
+      "expo-web-browser"
+    ]
   }
 }
