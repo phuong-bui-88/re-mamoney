@@ -1,5 +1,7 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { render, screen, within } from '@testing-library/react-native';
+import { C } from '@theme/index';
 import TransactionRow from '@components/TransactionRow';
 import type { Transaction } from '@/types';
 
@@ -55,5 +57,49 @@ describe('TransactionRow', () => {
     const onDelete = jest.fn();
     render(<TransactionRow transaction={baseTransaction} onDelete={onDelete} />);
     expect(screen.getByText('Lunch')).toBeTruthy();
+  });
+});
+
+describe('TransactionRow – card variant (day popup)', () => {
+  it('shows the expense amount in a red-tinted pill', () => {
+    render(<TransactionRow transaction={baseTransaction} variant="card" />);
+    const pill = screen.getByTestId('amount-pill');
+    expect(StyleSheet.flatten(pill.props.style).backgroundColor).toBe(C.expenseLight);
+    expect(within(pill).getByText(/-50\.000/)).toBeTruthy();
+  });
+
+  it('shows the income amount in a green-tinted pill', () => {
+    render(
+      <TransactionRow
+        transaction={{ ...baseTransaction, type: 'income', amount: 200000 }}
+        variant="card"
+      />
+    );
+    const pill = screen.getByTestId('amount-pill');
+    expect(StyleSheet.flatten(pill.props.style).backgroundColor).toBe(C.incomeLight);
+    expect(within(pill).getByText(/\+200\.000/)).toBeTruthy();
+  });
+
+  it('shows category then a one-line description, and no date (the popup header has it)', () => {
+    render(<TransactionRow transaction={baseTransaction} variant="card" />);
+    const row = screen.getByTestId('card-row-tx-1');
+    expect(within(row).getByText('food')).toBeTruthy();
+    expect(within(row).getByText('Lunch').props.numberOfLines).toBe(1);
+    expect(within(row).queryByText('15/07/2026')).toBeNull();
+  });
+
+  it('keeps the category icon small (36px, at most 40px) so more rows fit', () => {
+    render(<TransactionRow transaction={baseTransaction} variant="card" />);
+    const row = screen.getByTestId('card-row-tx-1');
+    const icon = row.children[0];
+    if (typeof icon === 'string') throw new Error('expected the icon view first');
+    const size = StyleSheet.flatten(icon.props.style);
+    expect(size.height).toBeLessThanOrEqual(40);
+  });
+
+  it('default variant has no pill (main list unchanged)', () => {
+    render(<TransactionRow transaction={baseTransaction} />);
+    expect(screen.queryByTestId('amount-pill')).toBeNull();
+    expect(screen.queryByTestId('card-row-tx-1')).toBeNull();
   });
 });

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTourStore } from '@store/tourStore';
 import { C, TAB_BAR_CLEARANCE } from '@theme/index';
-import { TOUR_STEPS } from '@utils/tour';
+import { TOURS } from '@utils/tour';
 
 type NavigateToTab = (name: 'Main', params: { screen: string }) => void;
 
@@ -13,36 +13,55 @@ type NavigateToTab = (name: 'Main', params: { screen: string }) => void;
  * through the app. Each step opens its own tab; Done or Skip marks the tour as seen.
  */
 export default function TourCard(): React.ReactElement | null {
-  const { active, step, next, back, finish } = useTourStore();
+  const { active, tour, step, dayOpen, next, back, done, finish } = useTourStore();
   const navigation = useNavigation();
   const [hintOpen, setHintOpen] = useState(false);
-  const current = TOUR_STEPS[step];
+  const { title, steps } = TOURS[tour];
+  const current = steps[step];
   const tab = current?.tab;
+  // A hands-on tour (the user really does each step) sits at the bottom with no dim,
+  // so the calendar and the rest of the screen stay tappable.
+  const handsOn = steps.some((s) => s.waitFor);
 
-  // Close the hint whenever the step changes.
+  // Close the hint whenever the step or the tour changes.
   useEffect(() => {
     setHintOpen(false);
-  }, [step]);
+  }, [step, tour]);
 
+  // Open the step's tab only when the tab changes: navigating on every step would close
+  // the Edit screen that a hands-on step has just opened.
   useEffect(() => {
     if (!active || !tab) return;
     // The card lives at the stack level, so reach the tab through the nested "Main" navigator.
     (navigation.navigate as unknown as NavigateToTab)('Main', { screen: tab });
-  }, [active, step, tab, navigation]);
+  }, [active, tour, tab, navigation]);
 
   if (!active || !current) return null;
 
+  // Steps drawn elsewhere (TourHint in the day window or on the Edit screen) hide the card,
+  // except a day-window step while no day is open: the card then says to open one.
+  const where = current.where ?? 'screen';
+  const showClosedText = where === 'day-modal' && !dayOpen;
+  if (where !== 'screen' && !showClosedText) return null;
+  const text = showClosedText ? (current.closedText ?? current.text) : current.text;
+
   const isFirst = step === 0;
-  const isLast = step === TOUR_STEPS.length - 1;
+  const isLast = step === steps.length - 1;
+  const showBack = !isFirst && !handsOn;
 
   return (
     <View style={styles.root} pointerEvents="box-none">
-      <View style={styles.dim} pointerEvents="none" testID="tour-dim" />
-      <View style={styles.card} testID="tour-card">
+      {!handsOn && <View style={styles.dim} pointerEvents="none" testID="tour-dim" />}
+      <View style={[styles.card, handsOn && styles.cardBottom]} testID="tour-card">
+        {title && (
+          <Text style={styles.title} testID="tour-title">
+            {title.toUpperCase()}
+          </Text>
+        )}
         <View style={styles.headerRow}>
           <Ionicons name="bulb-outline" size={20} color={C.primary} />
           <Text style={styles.stepLabel} testID="tour-step-label">
-            {`STEP ${step + 1} / ${TOUR_STEPS.length}`}
+            {`STEP ${step + 1} / ${steps.length}`}
           </Text>
           <Ionicons name="chevron-forward" size={14} color={C.primary} />
           <View style={styles.spacer} />
@@ -51,7 +70,9 @@ export default function TourCard(): React.ReactElement | null {
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.text}>{current.text}</Text>
+        <Text style={styles.text} testID="tour-text">
+          {text}
+        </Text>
 
         <TouchableOpacity
           style={styles.hintToggle}
@@ -68,18 +89,25 @@ export default function TourCard(): React.ReactElement | null {
         )}
 
         <View style={styles.actions}>
-          {!isFirst && (
+          {current.waitFor && (
+            <Text style={styles.waiting} testID="tour-waiting">
+              Do it to continue
+            </Text>
+          )}
+          {showBack && (
             <TouchableOpacity style={styles.backButton} onPress={back} testID="tour-back">
               <Text style={styles.backText}>Back</Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity
-            style={styles.nextButton}
-            onPress={isLast ? finish : next}
-            testID="tour-next"
-          >
-            <Text style={styles.nextText}>{isLast ? 'Done' : 'Next'}</Text>
-          </TouchableOpacity>
+          {!current.waitFor && (
+            <TouchableOpacity
+              style={styles.nextButton}
+              onPress={isLast ? done : next}
+              testID="tour-next"
+            >
+              <Text style={styles.nextText}>{isLast ? 'Done' : 'Next'}</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </View>
@@ -116,6 +144,13 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.3,
     shadowRadius: 16,
+  },
+  cardBottom: {
+    bottom: TAB_BAR_CLEARANCE,
+    left: 0,
+    marginTop: 0,
+    position: 'absolute',
+    right: 0,
   },
   dim: {
     backgroundColor: C.overlay,
@@ -184,5 +219,19 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 23,
     marginTop: 8,
+  },
+  title: {
+    color: C.tourText,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 1.5,
+    marginBottom: 8,
+    opacity: 0.7,
+  },
+  waiting: {
+    alignSelf: 'center',
+    color: C.textLight,
+    fontSize: 13,
+    fontStyle: 'italic',
   },
 });

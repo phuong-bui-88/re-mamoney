@@ -1,7 +1,9 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import EditTransactionScreen from '@screens/EditTransactionScreen';
 import { useTransactionStore } from '@store/index';
+import { useTourStore } from '@store/tourStore';
 import firebaseService from '@services/firebase';
 
 jest.useFakeTimers();
@@ -199,5 +201,52 @@ describe('EditTransactionScreen', () => {
     fireEvent.press(nextBtn);
 
     expect(screen.getByText('August 2026')).toBeTruthy();
+  });
+});
+
+describe('EditTransactionScreen – hands-on guide', () => {
+  beforeEach(() => {
+    useTourStore.setState({
+      active: true,
+      tour: 'transactions',
+      step: 3,
+      userId: 'user-1',
+      targetId: 'tx-1',
+      dayOpen: false,
+    });
+  });
+
+  afterEach(() => {
+    useTourStore.setState({ active: false, tour: 'basics', step: 0, targetId: null });
+  });
+
+  it('shows the Update instruction above Save and rings the Save button', () => {
+    render(<EditTransactionScreen />);
+    expect(screen.getByTestId('tour-hint-text').props.children).toBe(
+      'Change the amount, category or date, then tap Save Changes.'
+    );
+    expect(StyleSheet.flatten(screen.getByTestId('edit-save').props.style).borderWidth).toBe(2);
+  });
+
+  it('saving moves the guide on to Delete', async () => {
+    render(<EditTransactionScreen />);
+    fireEvent.press(screen.getByText('Save Changes'));
+    await waitFor(() => expect(useTourStore.getState().step).toBe(4));
+    expect(mockGoBack).toHaveBeenCalled();
+  });
+
+  it('leaving without saving goes back to "tap your transaction"', () => {
+    const { unmount } = render(<EditTransactionScreen />);
+    unmount();
+    expect(useTourStore.getState().step).toBe(2);
+  });
+
+  it('no hint and no ring when the guide is not running', () => {
+    useTourStore.setState({ active: false });
+    render(<EditTransactionScreen />);
+    expect(screen.queryByTestId('tour-hint-bubble')).toBeNull();
+    expect(
+      StyleSheet.flatten(screen.getByTestId('edit-save').props.style).borderWidth
+    ).toBeUndefined();
   });
 });

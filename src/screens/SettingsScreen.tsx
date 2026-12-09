@@ -171,6 +171,10 @@ export default function SettingsScreen(): React.ReactElement {
     if (user) startTour(user.id);
   };
 
+  const handleReplayTransactionsGuide = (): void => {
+    if (user) startTour(user.id, 'transactions');
+  };
+
   const handleAddTransaction = () => {
     navigation.navigate('AddTransaction' as never);
   };
@@ -233,12 +237,21 @@ export default function SettingsScreen(): React.ReactElement {
             />
           </View>
           <TouchableOpacity
-            style={[styles.item, styles.itemCentered, styles.lastItem]}
+            style={[styles.item, styles.itemCentered]}
             onPress={handleReplayTour}
             activeOpacity={0.7}
             testID="tour-replay"
           >
             <Text style={styles.label}>Replay tour now</Text>
+            <Ionicons name="chevron-forward" size={18} color={C.textLight} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.item, styles.itemCentered, styles.lastItem]}
+            onPress={handleReplayTransactionsGuide}
+            activeOpacity={0.7}
+            testID="tour-replay-transactions"
+          >
+            <Text style={styles.label}>Replay transactions guide</Text>
             <Ionicons name="chevron-forward" size={18} color={C.textLight} />
           </TouchableOpacity>
         </View>

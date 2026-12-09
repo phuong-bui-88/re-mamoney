@@ -1,9 +1,10 @@
 import React from 'react';
 import { Text } from 'react-native';
-import { render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import FilteredTransactionList from '@components/FilteredTransactionList';
 import TransactionRow from '@components/TransactionRow';
 import { useTransactionStore } from '@store/index';
+import { useTourStore } from '@store/tourStore';
 
 const mockTransaction = (overrides: Record<string, unknown> = {}) => ({
   id: 'tx-1',
@@ -663,5 +664,121 @@ describe('FilteredTransactionList', () => {
       expect(screen.getByText('Coffee')).toBeTruthy();
       expect(screen.getByText('Bus')).toBeTruthy();
     });
+  });
+});
+
+describe('FilteredTransactionList – hands-on guide', () => {
+  const day = new Date('2026-07-15T00:00:00');
+
+  afterEach(() => {
+    useTourStore.setState({ active: false, tour: 'basics', step: 0, targetId: null });
+  });
+
+  it('highlights only the row the guide points at', () => {
+    useTransactionStore.setState({
+      transactions: [mockTransaction(), mockTransaction({ id: 'tx-2', description: 'Taxi' })],
+    });
+    render(<FilteredTransactionList filterMode="day" selectedDate={day} highlightId="tx-2" />);
+    const rows = screen.UNSAFE_getAllByType(TransactionRow);
+    expect(rows.map((r) => r.props.highlighted)).toEqual([false, true]);
+  });
+
+  it("a swipe-delete of the user's transaction moves the guide to All set", async () => {
+    const deleteTransaction = jest.fn().mockResolvedValue(undefined);
+    useTransactionStore.setState({ transactions: [mockTransaction()], deleteTransaction } as never);
+    useTourStore.setState({ active: true, tour: 'transactions', step: 4, targetId: 'tx-1' });
+    render(<FilteredTransactionList filterMode="day" selectedDate={day} />);
+    await act(async () => {
+      await screen.UNSAFE_getByType(TransactionRow).props.onDelete('tx-1');
+    });
+    expect(deleteTransaction).toHaveBeenCalledWith('tx-1');
+    expect(useTourStore.getState().step).toBe(5);
+  });
+
+  it('a failed delete does not move the guide', async () => {
+    const deleteTransaction = jest.fn().mockRejectedValue(new Error('offline'));
+    useTransactionStore.setState({ transactions: [mockTransaction()], deleteTransaction } as never);
+    useTourStore.setState({ active: true, tour: 'transactions', step: 4, targetId: 'tx-1' });
+    render(<FilteredTransactionList filterMode="day" selectedDate={day} />);
+    await act(async () => {
+      await screen.UNSAFE_getByType(TransactionRow).props.onDelete('tx-1');
+    });
+    expect(useTourStore.getState().step).toBe(4);
+  });
+});
+
+describe('TransactionRow – highlighted', () => {
+  it('shows a "Your transaction" label and a ring', () => {
+    render(<TransactionRow transaction={mockTransaction()} highlighted />);
+    expect(screen.getByTestId('tour-target-row')).toBeTruthy();
+    expect(screen.getByText('Your transaction')).toBeTruthy();
+  });
+
+  it('is plain when not highlighted', () => {
+    render(<TransactionRow transaction={mockTransaction()} />);
+    expect(screen.queryByTestId('tour-target-row')).toBeNull();
+  });
+});
+
+describe('FilteredTransactionList – card variant (day popup)', () => {
+  const day = new Date('2026-11-09T00:00:00');
+  const text = 'Cơm trưa 35k\nĐổi nước 50k';
+
+  beforeEach(() => {
+    useTransactionStore.setState({
+      transactions: [
+        mockTransaction({
+          id: 'g1',
+          amount: 35000,
+          description: 'Cơm trưa',
+          userText: text,
+          date: new Date('2026-11-09T08:00:00'),
+        }),
+        mockTransaction({
+          id: 'g2',
+          amount: 50000,
+          description: 'Đổi nước',
+          userText: text,
+          date: new Date('2026-11-09T08:00:01'),
+        }),
+        mockTransaction({
+          id: 's1',
+          amount: 250000,
+          description: 'lập trình',
+          date: new Date('2026-11-09T09:00:00'),
+        }),
+      ],
+    });
+  });
+
+  it('group header shows the count and the net amount', () => {
+    render(<FilteredTransactionList filterMode="day" selectedDate={day} variant="card" />);
+    const header = screen.getByTestId('group-toggle-g1');
+    expect(within(header).getByText('GROUP')).toBeTruthy();
+    expect(within(header).getByText(/2 transactions/)).toBeTruthy();
+    expect(within(header).getByText(/-85\.000/)).toBeTruthy();
+  });
+
+  it('tapping the group header collapses and then expands its rows', () => {
+    render(<FilteredTransactionList filterMode="day" selectedDate={day} variant="card" />);
+    fireEvent.press(screen.getByTestId('group-toggle-g1'));
+    expect(screen.queryByText('Cơm trưa')).toBeNull();
+    expect(screen.queryByText('Đổi nước')).toBeNull();
+    expect(screen.getByText('lập trình')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('group-toggle-g1'));
+    expect(screen.getByText('Cơm trưa')).toBeTruthy();
+    expect(screen.getByText('Đổi nước')).toBeTruthy();
+  });
+
+  it('renders rows as cards with amount pills', () => {
+    render(<FilteredTransactionList filterMode="day" selectedDate={day} variant="card" />);
+    expect(screen.getAllByTestId('amount-pill')).toHaveLength(3);
+  });
+
+  it('default variant keeps the old group header with no toggle', () => {
+    render(<FilteredTransactionList filterMode="day" selectedDate={day} />);
+    expect(screen.getByTestId('group-g1')).toBeTruthy();
+    expect(screen.queryByTestId('group-toggle-g1')).toBeNull();
+    expect(screen.queryByTestId('amount-pill')).toBeNull();
   });
 });

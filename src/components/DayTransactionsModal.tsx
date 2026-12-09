@@ -15,13 +15,18 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useTransactionStore, useAuthStore } from '@store/index';
+import { useTourStore } from '@store/tourStore';
 import { parseTransactionText } from '@utils/parseTransactionText';
 import type { Transaction } from '@/types';
 import { formatCurrency } from '@utils/currency';
 import { C } from '@theme/index';
+import { TOURS } from '@utils/tour';
 import FilteredTransactionList from './FilteredTransactionList';
+import TourHint from './TourHint';
+import { tourRing } from '@styles/index';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -62,6 +67,22 @@ export default function DayTransactionsModal({
     setError(null);
   }, [dayKey]);
 
+  // Tell the hands-on guide whether a day window is open.
+  const isOpen = date !== null;
+  useEffect(() => {
+    const { notify } = useTourStore.getState();
+    notify(isOpen ? 'day-opened' : 'day-closed');
+    return () => {
+      if (isOpen) useTourStore.getState().notify('day-closed');
+    };
+  }, [isOpen]);
+
+  // The control the current hands-on guide step points at, if any.
+  const tourWaitFor = useTourStore((state) =>
+    state.active ? TOURS[state.tour].steps[state.step]?.waitFor : undefined
+  );
+  const tourTargetId = useTourStore((state) => (state.active ? state.targetId : null));
+
   useEffect(() => {
     if (!adding) return;
     const t = setTimeout(() => inputRef.current?.focus(), 100);
@@ -90,9 +111,10 @@ export default function DayTransactionsModal({
       for (const [i, tx] of result.transactions.entries()) {
         const txDate = new Date(date);
         txDate.setHours(now.getHours(), now.getMinutes(), now.getSeconds() + i, 0);
-        await useTransactionStore
+        const saved = await useTransactionStore
           .getState()
           .addTransaction({ userId: selectedUser.id, ...tx, date: txDate });
+        if (saved) useTourStore.getState().notify('transaction-added', saved.id);
       }
       setInputText('');
     } catch (e) {
@@ -144,35 +166,65 @@ export default function DayTransactionsModal({
               {date && (
                 <>
                   <View style={styles.header}>
-                    <Text style={styles.title}>{formatDayTitle(date)}</Text>
-                    <View style={styles.headerActions}>
-                      <TouchableOpacity
-                        onPress={() => setAdding(true)}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                        testID="day-modal-add"
-                        accessibilityLabel="Add transaction"
+                    <View style={styles.headerIcon}>
+                      <Ionicons name="calendar-outline" size={20} color={C.blue} />
+                    </View>
+                    <View style={styles.headerText}>
+                      <Text style={styles.title} numberOfLines={1}>
+                        {formatDayTitle(date)}
+                      </Text>
+                      <Text style={styles.subtitle}>Transactions for this day</Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={onClose}
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      style={styles.closeBtn}
+                      testID="day-modal-close"
+                      accessibilityLabel="Close"
+                    >
+                      <Ionicons name="close" size={18} color={C.textDark} />
+                    </TouchableOpacity>
+                  </View>
+                  <View
+                    style={[
+                      styles.summary,
+                      { backgroundColor: netTotal < 0 ? C.expenseLight : C.incomeLight },
+                    ]}
+                    testID="day-modal-summary"
+                  >
+                    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                      <Svg width="100%" height="100%">
+                        <Defs>
+                          <LinearGradient id="dayNetFade" x1="0" y1="0" x2="1" y2="0">
+                            <Stop offset="0" stopColor={C.white} stopOpacity={0.5} />
+                            <Stop offset="1" stopColor={C.white} stopOpacity={0} />
+                          </LinearGradient>
+                        </Defs>
+                        <Rect x="0" y="0" width="100%" height="100%" fill="url(#dayNetFade)" />
+                      </Svg>
+                    </View>
+                    <Ionicons
+                      name="wallet"
+                      size={22}
+                      color={netTotal < 0 ? C.expenseStrong : C.green}
+                    />
+                    <View style={styles.summaryText} testID="day-modal-summary-row">
+                      <Text style={styles.summaryLabel}>Net total</Text>
+                      <Text
+                        testID="day-modal-net-total"
+                        style={[
+                          styles.summaryAmount,
+                          netTotal >= 0 ? styles.income : styles.expense,
+                        ]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
                       >
-                        <Ionicons name="add" size={24} color={C.textMedium} />
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={onClose}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                        testID="day-modal-close"
-                      >
-                        <Ionicons name="close" size={22} color={C.textMedium} />
-                      </TouchableOpacity>
+                        {netTotal >= 0 ? '+' : ''}
+                        {formatCurrency(netTotal)}
+                      </Text>
                     </View>
                   </View>
-                  <View style={styles.summary}>
-                    <Text style={styles.summaryLabel}>Net total</Text>
-                    <Text
-                      testID="day-modal-net-total"
-                      style={[styles.summaryAmount, netTotal >= 0 ? styles.income : styles.expense]}
-                    >
-                      {netTotal >= 0 ? '+' : ''}
-                      {formatCurrency(netTotal)}
-                    </Text>
-                  </View>
+                  <TourHint where="day-modal" />
                   <ScrollView
                     ref={listRef}
                     onContentSizeChange={handleContentSizeChange}
@@ -184,12 +236,39 @@ export default function DayTransactionsModal({
                       filterMode="day"
                       selectedDate={date}
                       onTransactionPress={onTransactionPress}
+                      variant="card"
+                      highlightId={
+                        tourWaitFor === 'edit-opened' || tourWaitFor === 'transaction-deleted'
+                          ? tourTargetId
+                          : null
+                      }
                     />
                   </ScrollView>
+                  {!adding && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setAdding(true);
+                        useTourStore.getState().notify('add-opened');
+                      }}
+                      style={[styles.addBtn, tourWaitFor === 'add-opened' && tourRing.ring]}
+                      activeOpacity={0.85}
+                      testID="day-modal-add"
+                      accessibilityRole="button"
+                      accessibilityLabel="Add transaction"
+                    >
+                      <Ionicons name="add" size={22} color={C.white} />
+                      <Text style={styles.addText}>Add</Text>
+                    </TouchableOpacity>
+                  )}
                   {adding && (
                     <View style={styles.inputArea}>
                       {error && <Text style={styles.errorText}>{error}</Text>}
-                      <View style={styles.inputRow}>
+                      <View
+                        style={[
+                          styles.inputRow,
+                          tourWaitFor === 'transaction-added' && [tourRing.ring, styles.inputRing],
+                        ]}
+                      >
                         <TextInput
                           ref={inputRef}
                           testID="day-modal-input"
@@ -242,11 +321,40 @@ export default function DayTransactionsModal({
 }
 
 export const styles = StyleSheet.create({
+  addBtn: {
+    alignItems: 'center',
+    backgroundColor: C.blue,
+    borderRadius: 22,
+    elevation: 3,
+    flexDirection: 'row',
+    gap: 6,
+    height: 44,
+    justifyContent: 'center',
+    marginTop: 8,
+    shadowColor: C.blue,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+  },
+  addText: {
+    color: C.white,
+    fontSize: 16,
+    fontWeight: '700',
+  },
   card: {
-    backgroundColor: C.bg,
-    borderRadius: 16,
+    backgroundColor: C.cardBg,
+    borderRadius: 24,
     overflow: 'hidden',
+    padding: 12,
     width: '100%',
+  },
+  closeBtn: {
+    alignItems: 'center',
+    backgroundColor: C.grayLight,
+    borderRadius: 16,
+    height: 32,
+    justifyContent: 'center',
+    width: 32,
   },
   disabled: {
     opacity: 0.4,
@@ -257,20 +365,25 @@ export const styles = StyleSheet.create({
     paddingBottom: 6,
   },
   expense: {
-    color: C.red,
+    color: C.expenseStrong,
   },
   header: {
     alignItems: 'center',
-    backgroundColor: C.cardBg,
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    gap: 10,
+    paddingBottom: 10,
+    paddingHorizontal: 2,
   },
-  headerActions: {
+  headerIcon: {
     alignItems: 'center',
-    flexDirection: 'row',
-    gap: 16,
+    backgroundColor: C.blueLight,
+    borderRadius: 20,
+    height: 40,
+    justifyContent: 'center',
+    width: 40,
+  },
+  headerText: {
+    flex: 1,
   },
   iconBtn: {
     padding: 6,
@@ -290,8 +403,13 @@ export const styles = StyleSheet.create({
     backgroundColor: C.cardBg,
     borderTopColor: C.divider,
     borderTopWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    marginTop: 6,
+    paddingHorizontal: 4,
+    paddingTop: 8,
+  },
+  inputRing: {
+    borderRadius: 14,
+    paddingHorizontal: 4,
   },
   inputRow: {
     alignItems: 'center',
@@ -306,7 +424,7 @@ export const styles = StyleSheet.create({
     minHeight: 0,
   },
   listContent: {
-    paddingVertical: 8,
+    paddingVertical: 4,
   },
   loadingBox: {
     alignItems: 'center',
@@ -340,28 +458,42 @@ export const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
+  subtitle: {
+    color: C.textLight,
+    fontSize: 12,
+    marginTop: 1,
+  },
   summary: {
     alignItems: 'center',
-    backgroundColor: C.cardBg,
-    borderTopColor: C.divider,
-    borderTopWidth: 1,
+    borderRadius: 16,
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    gap: 10,
+    marginBottom: 8,
+    overflow: 'hidden',
+    paddingHorizontal: 14,
     paddingVertical: 10,
   },
   summaryAmount: {
-    fontSize: 16,
-    fontWeight: 'bold',
+    flexShrink: 1,
+    fontSize: 20,
+    fontWeight: '800',
+    textAlign: 'right',
   },
   summaryLabel: {
-    color: C.textMedium,
+    color: C.textDark,
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: '600',
+  },
+  summaryText: {
+    alignItems: 'center',
+    flex: 1,
+    flexDirection: 'row',
+    gap: 8,
+    justifyContent: 'space-between',
   },
   title: {
     color: C.textDark,
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
+    fontWeight: '800',
   },
 });

@@ -6,6 +6,7 @@ import { Ionicons } from '@react-native-vector-icons/ionicons';
 import type { Transaction } from '@/types';
 import { formatCurrency, formatDate } from '@utils/currency';
 import { CATEGORY_ICONS, CATEGORY_COLORS, FALLBACK_COLORS } from '@utils/categories';
+import { C as T } from '@theme/index';
 
 const C = {
   white: '#fff',
@@ -22,6 +23,10 @@ interface TransactionRowProps {
   onDelete?: (id: string) => void;
   onPress?: (transaction: Transaction) => void;
   insideGroup?: boolean;
+  /** The hands-on guide points at this row (the user's own transaction). */
+  highlighted?: boolean;
+  /** 'card': compact rounded row with an amount pill, no date (day popup: the header shows the day). */
+  variant?: 'default' | 'card';
 }
 
 function DeleteAction({ progress }: { progress: SharedValue<number> }) {
@@ -36,6 +41,8 @@ export default function TransactionRow({
   onDelete,
   onPress,
   insideGroup,
+  highlighted,
+  variant = 'default',
 }: TransactionRowProps): React.ReactElement {
   const renderLeftActions = (progress: SharedValue<number>) => <DeleteAction progress={progress} />;
 
@@ -47,24 +54,66 @@ export default function TransactionRow({
     catColor = idx >= 0 ? CATEGORY_COLORS[transaction.category] : FALLBACK_COLORS[0];
   }
 
-  const rowContent = (
-    <View style={[styles.container, insideGroup && styles.containerGrouped]}>
-      <View style={[styles.iconBg, { backgroundColor: catColor }]}>
-        <Ionicons name={catIcon as any} size={16} color="#fff" />
-      </View>
-      <View style={styles.info}>
-        <Text style={styles.category}>{transaction.category}</Text>
-        <Text style={styles.description}>{transaction.description}</Text>
-        <Text style={styles.date}>{formatDate(transaction.date)}</Text>
-      </View>
-      <Text
-        style={[styles.amount, transaction.type === 'expense' ? styles.expense : styles.income]}
+  const isExpense = transaction.type === 'expense';
+  const amountText = `${isExpense ? '-' : '+'}${formatCurrency(transaction.amount)}`;
+
+  const rowContent =
+    variant === 'card' ? (
+      <View
+        style={[
+          styles.container,
+          styles.cardContainer,
+          insideGroup && styles.cardContainerGrouped,
+          highlighted && styles.containerTarget,
+        ]}
+        testID={`card-row-${transaction.id}`}
       >
-        {transaction.type === 'expense' ? '-' : '+'}
-        {formatCurrency(transaction.amount)}
-      </Text>
-    </View>
-  );
+        <View style={[styles.cardIconBg, { backgroundColor: catColor }]}>
+          <Ionicons name={catIcon as any} size={18} color="#fff" />
+        </View>
+        <View style={styles.info}>
+          <Text style={styles.cardCategory} numberOfLines={1}>
+            {transaction.category}
+          </Text>
+          {!!transaction.description && (
+            <Text style={styles.cardDescription} numberOfLines={1}>
+              {transaction.description}
+            </Text>
+          )}
+        </View>
+        <View
+          style={[styles.pill, isExpense ? styles.pillExpense : styles.pillIncome]}
+          testID="amount-pill"
+        >
+          <Text
+            style={[styles.pillText, isExpense ? styles.pillTextExpense : styles.pillTextIncome]}
+            numberOfLines={1}
+          >
+            {amountText}
+          </Text>
+        </View>
+      </View>
+    ) : (
+      <View
+        style={[
+          styles.container,
+          insideGroup && styles.containerGrouped,
+          highlighted && styles.containerTarget,
+        ]}
+      >
+        <View style={[styles.iconBg, { backgroundColor: catColor }]}>
+          <Ionicons name={catIcon as any} size={16} color="#fff" />
+        </View>
+        <View style={styles.info}>
+          <Text style={styles.category}>{transaction.category}</Text>
+          <Text style={styles.description}>{transaction.description}</Text>
+          <Text style={styles.date}>{formatDate(transaction.date)}</Text>
+        </View>
+        <Text style={[styles.amount, isExpense ? styles.expense : styles.income]}>
+          {amountText}
+        </Text>
+      </View>
+    );
 
   const row = onPress ? (
     <TouchableOpacity onPress={() => onPress(transaction)} activeOpacity={0.7}>
@@ -74,24 +123,67 @@ export default function TransactionRow({
     rowContent
   );
 
-  if (onDelete) {
-    return (
-      <ReanimatedSwipeable
-        renderLeftActions={renderLeftActions}
-        onSwipeableOpen={() => onDelete(transaction.id)}
-      >
-        {row}
-      </ReanimatedSwipeable>
-    );
-  }
+  const swipeable = onDelete ? (
+    <ReanimatedSwipeable
+      renderLeftActions={renderLeftActions}
+      onSwipeableOpen={() => onDelete(transaction.id)}
+    >
+      {row}
+    </ReanimatedSwipeable>
+  ) : (
+    row
+  );
 
-  return row;
+  if (!highlighted) return swipeable;
+
+  return (
+    <View testID="tour-target-row">
+      <Text style={[styles.targetLabel, insideGroup && styles.targetLabelGrouped]}>
+        Your transaction
+      </Text>
+      {swipeable}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   amount: {
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  cardCategory: {
+    color: T.textDark,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  cardContainer: {
+    borderRadius: 14,
+    elevation: 2,
+    marginHorizontal: 2,
+    marginVertical: 3,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    shadowColor: T.textDark,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+  },
+  cardContainerGrouped: {
+    marginHorizontal: 0,
+    marginVertical: 2,
+  },
+  cardDescription: {
+    color: T.textMedium,
+    fontSize: 13,
+    marginTop: 2,
+  },
+  cardIconBg: {
+    alignItems: 'center',
+    borderRadius: 18,
+    height: 36,
+    justifyContent: 'center',
+    marginRight: 10,
+    width: 36,
   },
   category: {
     color: C.textDark,
@@ -110,6 +202,10 @@ const styles = StyleSheet.create({
   containerGrouped: {
     marginHorizontal: 0,
     marginVertical: 2,
+  },
+  containerTarget: {
+    borderColor: T.primary,
+    borderWidth: 2,
   },
   date: {
     color: C.textLight,
@@ -144,5 +240,36 @@ const styles = StyleSheet.create({
   info: {
     flex: 1,
     marginRight: 12,
+  },
+  pill: {
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  pillExpense: {
+    backgroundColor: T.expenseLight,
+  },
+  pillIncome: {
+    backgroundColor: T.incomeLight,
+  },
+  pillText: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  pillTextExpense: {
+    color: T.expenseStrong,
+  },
+  pillTextIncome: {
+    color: T.green,
+  },
+  targetLabel: {
+    color: T.primary,
+    fontSize: 12,
+    fontWeight: '700',
+    marginHorizontal: 18,
+    marginTop: 6,
+  },
+  targetLabelGrouped: {
+    marginHorizontal: 2,
   },
 });

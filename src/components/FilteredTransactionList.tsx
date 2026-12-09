@@ -1,6 +1,9 @@
-import React, { useMemo } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
+import { C as T } from '@theme/index';
 import { useTransactionStore } from '@store/index';
+import { useTourStore } from '@store/tourStore';
 import type { Transaction } from '@/types';
 import { formatCurrency } from '@utils/currency';
 import { matchesSearch } from '@utils/search';
@@ -19,6 +22,10 @@ interface FilteredTransactionListProps {
   selectedDate?: Date | null;
   searchQuery?: string;
   onTransactionPress?: (transaction: Transaction) => void;
+  /** Row the hands-on guide points at. */
+  highlightId?: string | null;
+  /** 'card': popup look (collapsible group header, roomy rows). */
+  variant?: 'default' | 'card';
 }
 
 interface ListSegment {
@@ -34,8 +41,20 @@ export default function FilteredTransactionList({
   selectedDate,
   searchQuery,
   onTransactionPress,
+  highlightId,
+  variant = 'default',
 }: FilteredTransactionListProps): React.ReactElement {
   const { transactions } = useTransactionStore();
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+
+  const toggleGroup = (id: string): void => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const filtered = useMemo(() => {
     let result = [...transactions];
@@ -107,8 +126,13 @@ export default function FilteredTransactionList({
     return segs;
   }, [filtered]);
 
-  const handleDelete = (id: string) => {
-    useTransactionStore.getState().deleteTransaction(id);
+  const handleDelete = async (id: string): Promise<void> => {
+    try {
+      await useTransactionStore.getState().deleteTransaction(id);
+      useTourStore.getState().notify('transaction-deleted', id);
+    } catch {
+      // The store keeps the error.
+    }
   };
 
   const renderRow = (transaction: Transaction, insideGroup: boolean): React.ReactElement => (
@@ -118,6 +142,8 @@ export default function FilteredTransactionList({
       onDelete={handleDelete}
       onPress={onTransactionPress}
       insideGroup={insideGroup}
+      highlighted={!!highlightId && transaction.id === highlightId}
+      variant={variant}
     />
   );
 
@@ -125,6 +151,38 @@ export default function FilteredTransactionList({
     if (segment.kind === 'group') {
       const net = segment.totalAmount;
       const sign = net < 0 ? '+' : '-';
+      const groupId = segment.items[0].id;
+      if (variant === 'card') {
+        const isCollapsed = collapsed.has(groupId);
+        return (
+          <View key={groupId} style={styles.cardGroup} testID={`group-${groupId}`}>
+            <TouchableOpacity
+              style={styles.cardGroupHeader}
+              onPress={() => toggleGroup(groupId)}
+              activeOpacity={0.7}
+              testID={`group-toggle-${groupId}`}
+              accessibilityRole="button"
+              accessibilityLabel={isCollapsed ? 'Expand group' : 'Collapse group'}
+            >
+              <Ionicons name="people" size={18} color={T.primary} />
+              <Text style={styles.cardGroupLabel}>GROUP</Text>
+              <Text style={styles.cardGroupMeta} numberOfLines={1}>
+                {segment.items.length} transactions ·{' '}
+                <Text style={net < 0 ? styles.cardGroupIncome : styles.cardGroupExpense}>
+                  {sign}
+                  {formatCurrency(Math.abs(net))}
+                </Text>
+              </Text>
+              <Ionicons
+                name={isCollapsed ? 'chevron-down' : 'chevron-up'}
+                size={18}
+                color={T.textDark}
+              />
+            </TouchableOpacity>
+            {!isCollapsed && segment.items.map((t) => renderRow(t, true))}
+          </View>
+        );
+      }
       return (
         <View
           key={segment.items[0].id}
@@ -163,6 +221,39 @@ export default function FilteredTransactionList({
 }
 
 const styles = StyleSheet.create({
+  cardGroup: {
+    backgroundColor: T.primaryLight,
+    borderRadius: 16,
+    marginBottom: 6,
+    marginHorizontal: 2,
+    padding: 6,
+  },
+  cardGroupExpense: {
+    color: T.expenseStrong,
+  },
+  cardGroupHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 6,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
+  },
+  cardGroupIncome: {
+    color: T.green,
+  },
+  cardGroupLabel: {
+    color: T.primary,
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  cardGroupMeta: {
+    color: T.textDark,
+    flexShrink: 1,
+    fontSize: 12,
+    fontWeight: '600',
+  },
   container: {
     paddingBottom: 8,
   },

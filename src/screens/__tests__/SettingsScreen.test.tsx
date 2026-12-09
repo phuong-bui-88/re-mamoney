@@ -156,7 +156,13 @@ describe('SettingsScreen h1 style', () => {
 
 describe('SettingsScreen – guided tour', () => {
   beforeEach(() => {
-    useTourStore.setState({ active: false, step: 0, userId: null, everyLogin: false });
+    useTourStore.setState({
+      active: false,
+      tour: 'basics',
+      step: 0,
+      userId: null,
+      everyLogin: false,
+    });
   });
 
   it('shows the every-login switch off by default', () => {
@@ -188,6 +194,24 @@ describe('SettingsScreen – guided tour', () => {
 
     fireEvent.press(screen.getByTestId('tour-replay'));
 
-    expect(useTourStore.getState()).toMatchObject({ active: true, step: 0, userId: 'uid-a' });
+    expect(useTourStore.getState()).toMatchObject({
+      active: true,
+      tour: 'basics',
+      step: 0,
+      userId: 'uid-a',
+    });
+  });
+
+  it('Replay transactions guide starts only the Manage transactions tour', () => {
+    render(<SettingsScreen />);
+
+    fireEvent.press(screen.getByTestId('tour-replay-transactions'));
+
+    expect(useTourStore.getState()).toMatchObject({
+      active: true,
+      tour: 'transactions',
+      step: 0,
+      userId: 'uid-a',
+    });
   });
 });

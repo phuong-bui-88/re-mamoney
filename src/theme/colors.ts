@@ -5,6 +5,7 @@ export const C = {
   textLight: '#999',
   textMuted: '#bbb',
   blue: '#2196F3',
+  blueLight: '#E3F2FD',
   border: '#e8e8e8',
   bg: '#F5F7FA',
   green: '#4CAF50',
