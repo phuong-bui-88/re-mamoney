@@ -12,6 +12,8 @@ import {
   FloatingActionButton,
   MonthlyChart,
   MonthlyLineChart,
+  ScreenBackground,
+  ScreenHeader,
 } from '@components/index';
 import type { ChartMode } from '@components/PeriodFilter';
 import { getMonthStart, getMonthEnd } from '@utils/currency';
@@ -88,7 +90,14 @@ export default function HomeScreen(): React.ReactElement {
 
   return (
     <View style={styles.container}>
-      <ScrollView ref={scrollRef} style={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScreenBackground />
+      <ScrollView
+        ref={scrollRef}
+        style={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        testID="dashboard-scroll"
+      >
+        <ScreenHeader icon="stats-chart" title="Dashboard" testID="dashboard-header" />
         <PeriodFilter
           year={selectedYear}
           onYearChange={setSelectedYear}
@@ -126,6 +135,5 @@ const styles = StyleSheet.create({
   },
   scroll: {
     flex: 1,
-    paddingBottom: 80,
   },
 });

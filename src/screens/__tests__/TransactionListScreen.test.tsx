@@ -1,8 +1,11 @@
 import React from 'react';
-import { render, screen, act } from '@testing-library/react-native';
+import { render, screen, act, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { C } from '@theme/index';
 import TransactionListScreen from '@screens/TransactionListScreen';
 import { useAuthStore, useTransactionStore } from '@store/index';
 import firebaseService from '@services/firebase';
+import { ScreenBackground } from '@components/index';
 
 let focusCallback: (() => void) | null = null;
 
@@ -32,6 +35,9 @@ jest.mock('@components/index', () => ({
   FloatingActionButton: jest.fn(() => null),
   ScrollToTopButton: jest.fn(() => null),
   DayTransactionsModal: jest.fn(() => null),
+  ScreenBackground: jest.fn(() => null),
+  ScreenHeader: jest.requireActual('../../components/ScreenHeader').default,
+  NetTotalCard: jest.requireActual('../../components/NetTotalCard').default,
 }));
 
 beforeEach(() => {
@@ -282,7 +288,7 @@ describe('TransactionListScreen', () => {
       capturedCallback(txns);
     });
 
-    expect(screen.getByText(/Net total · Jul 2026/)).toBeTruthy();
+    expect(screen.queryByText(/Net total/)).toBeNull();
     expect(screen.getByText(/50\.000/)).toBeTruthy();
   });
 
@@ -304,8 +310,8 @@ describe('TransactionListScreen', () => {
 
     render(<TransactionListScreen />);
 
-    const summaryLabel = screen.getByText(/Net total ·/);
-    expect(summaryLabel).toBeTruthy();
+    expect(screen.getByTestId('net-total-card')).toBeTruthy();
+    expect(screen.queryByText(/Net total/)).toBeNull();
   });
 
   it('does not render any divider elements', () => {
@@ -382,7 +388,7 @@ describe('TransactionListScreen', () => {
     expect(lastProps('DayTransactionsModal').date).toEqual(new Date(2026, 6, 10));
     expect(lastProps('MonthCalendar').selectedDay).toBe(10);
 
-    expect(screen.getByText(/Net total · Jul 2026/)).toBeTruthy();
+    expect(screen.queryByText(/Net total/)).toBeNull();
     expect(screen.getByText(/\+70\.000/)).toBeTruthy();
   });
 
@@ -507,5 +513,73 @@ describe('TransactionListScreen', () => {
 
     calProps = MonthCalendar.mock.calls[MonthCalendar.mock.calls.length - 1][0];
     expect(calProps.selectedDay).toBeNull();
+  });
+
+  describe('h1 redesign', () => {
+    const renderWith = (type: 'income' | 'expense', amount: number): void => {
+      const txns = [
+        {
+          id: 'x',
+          userId: 'u',
+          type,
+          amount,
+          category: 'food',
+          description: 'x',
+          date: new Date(2026, 6, 10),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ];
+      let cb: (txs: typeof txns) => void = () => {};
+      (firebaseService.subscribeToTransactions as jest.Mock).mockImplementation(
+        (_f: unknown, c: (txs: typeof txns) => void) => {
+          cb = c;
+          return jest.fn();
+        }
+      );
+      render(<TransactionListScreen />);
+      act(() => cb(txns));
+    };
+
+    it('renders its own page header titled Transactions', () => {
+      (firebaseService.subscribeToTransactions as jest.Mock).mockReturnValue(jest.fn());
+      render(<TransactionListScreen />);
+
+      const header = screen.getByTestId('transactions-header');
+      expect(within(header).getByText('Transactions')).toBeTruthy();
+    });
+
+    it('scrolls the page header together with the content', () => {
+      (firebaseService.subscribeToTransactions as jest.Mock).mockReturnValue(jest.fn());
+      render(<TransactionListScreen />);
+
+      const scroll = screen.getByTestId('transaction-list-scroll');
+      expect(within(scroll).getByTestId('transactions-header')).toBeTruthy();
+    });
+
+    it('renders the mint wave background decoration', () => {
+      (firebaseService.subscribeToTransactions as jest.Mock).mockReturnValue(jest.fn());
+      render(<TransactionListScreen />);
+
+      expect(ScreenBackground).toHaveBeenCalled();
+    });
+
+    it('tints the net-total card red when the month is a net expense', () => {
+      renderWith('expense', 207000);
+
+      expect(screen.getByTestId('net-total-gradient')).toBeTruthy();
+      expect(StyleSheet.flatten(screen.getByTestId('net-total-amount').props.style).color).toBe(
+        C.expenseStrong
+      );
+    });
+
+    it('tints the net-total card green when the month is a net income', () => {
+      renderWith('income', 50000);
+
+      expect(screen.getByTestId('net-total-gradient')).toBeTruthy();
+      expect(StyleSheet.flatten(screen.getByTestId('net-total-amount').props.style).color).toBe(
+        C.green
+      );
+    });
   });
 });

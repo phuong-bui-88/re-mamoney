@@ -15,6 +15,14 @@ jest.mock('@components/index', () => ({
   FloatingActionButton: jest.fn(() => null),
   MonthlyChart: jest.fn(() => null),
   MonthlyLineChart: jest.fn(() => null),
+  ScreenBackground: jest.fn(() => null),
+  ScreenHeader: jest.fn(({ title, testID }: { title: string; testID: string }) => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { Text } = require('react-native');
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const React = require('react');
+    return React.createElement(Text, { testID }, title);
+  }),
 }));
 
 const mocks = jest.requireMock('@components/index');
@@ -74,5 +82,33 @@ describe('HomeScreen chart mode', () => {
     });
     expect(typeof lastProps('MonthlyLineChart').onMonthSelect).toBe('function');
     expect(typeof lastProps('MonthlyLineChart').onInfoPress).toBe('function');
+  });
+});
+
+describe('HomeScreen h1 style', () => {
+  it('renders its own Dashboard header', () => {
+    render(<HomeScreen />);
+
+    expect(lastProps('ScreenHeader')).toEqual(
+      expect.objectContaining({ title: 'Dashboard', testID: 'dashboard-header' })
+    );
+  });
+
+  it('renders the mint wave background', () => {
+    render(<HomeScreen />);
+
+    expect(renderCount('ScreenBackground')).toBeGreaterThan(0);
+  });
+
+  it('puts the header first inside the scroll, before the period filter', () => {
+    const { getByTestId, toJSON } = render(<HomeScreen />);
+    const tree = JSON.stringify(toJSON());
+
+    expect(getByTestId('dashboard-header')).toBeTruthy();
+    expect(getByTestId('dashboard-scroll')).toBeTruthy();
+    expect(tree.indexOf('dashboard-header')).toBeGreaterThan(tree.indexOf('dashboard-scroll'));
+    expect(mocks.ScreenHeader.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.PeriodFilter.mock.invocationCallOrder[0]
+    );
   });
 });

@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import SettingsScreen from '@screens/SettingsScreen';
 import { useAuthStore } from '@store/index';
@@ -114,6 +115,40 @@ describe('SettingsScreen – quick actions', () => {
     fireEvent.press(screen.getByText('Add Transaction'));
 
     expect(mockNavigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith('AddTransaction');
+  });
+});
+
+describe('SettingsScreen h1 style', () => {
+  it('renders its own Settings header', () => {
+    render(<SettingsScreen />);
+
+    expect(screen.getByTestId('settings-header')).toBeTruthy();
+  });
+
+  it('sign out still calls signOut', () => {
+    const signOut = jest.fn();
+    useAuthStore.setState({ signOut });
+    render(<SettingsScreen />);
+
+    fireEvent.press(screen.getByText('Sign Out'));
+
+    expect(signOut).toHaveBeenCalled();
+  });
+
+  it('sign out is a rounded button inside the page margins, not edge to edge', () => {
+    render(<SettingsScreen />);
+
+    const style = StyleSheet.flatten(screen.getByTestId('sign-out-button').props.style);
+    expect(style.borderRadius).toBeGreaterThanOrEqual(16);
+    expect(style.marginHorizontal).toBe(16);
+  });
+
+  it('add transaction quick action still navigates', () => {
+    render(<SettingsScreen />);
+
+    fireEvent.press(screen.getByText('Add Transaction'));
+
     expect(mockNavigate).toHaveBeenCalledWith('AddTransaction');
   });
 });

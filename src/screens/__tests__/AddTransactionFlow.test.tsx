@@ -20,6 +20,9 @@ jest.mock('@components/index', () => ({
   FloatingActionButton: jest.fn(() => null),
   ScrollToTopButton: jest.fn(() => null),
   DayTransactionsModal: jest.fn(() => null),
+  ScreenBackground: jest.fn(() => null),
+  NetTotalCard: jest.requireActual('../../components/NetTotalCard').default,
+  ScreenHeader: jest.requireActual('../../components/ScreenHeader').default,
 }));
 
 beforeEach(() => {

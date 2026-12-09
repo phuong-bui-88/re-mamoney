@@ -1,7 +1,9 @@
 import React from 'react';
 import { render, screen, fireEvent, within } from '@testing-library/react-native';
 import MonthCalendar from '@components/MonthCalendar';
+import { StyleSheet } from 'react-native';
 import type { Transaction } from '@/types';
+import { C } from '@theme/index';
 
 const tx = (id: string, date: Date, type: 'income' | 'expense', amount: number): Transaction => ({
   id,
@@ -231,5 +233,100 @@ describe('MonthCalendar', () => {
     render(<MonthCalendar {...defaultProps} matchingDays={[]} />);
 
     expect(() => screen.getByTestId('matching-dot')).toThrow();
+  });
+
+  describe('h1 redesign', () => {
+    const bg = (testID: string): unknown =>
+      StyleSheet.flatten(screen.getByTestId(testID).props.style).backgroundColor;
+
+    it('prev arrow mid-year moves to the previous month only', () => {
+      const onMonthChange = jest.fn();
+      const onYearChange = jest.fn();
+      render(
+        <MonthCalendar
+          {...defaultProps}
+          onMonthChange={onMonthChange}
+          onYearChange={onYearChange}
+        />
+      );
+
+      fireEvent.press(screen.getByTestId('calendar-prev'));
+
+      expect(onMonthChange).toHaveBeenCalledWith(5);
+      expect(onYearChange).not.toHaveBeenCalled();
+    });
+
+    it('next arrow mid-year moves to the next month only', () => {
+      const onMonthChange = jest.fn();
+      const onYearChange = jest.fn();
+      render(
+        <MonthCalendar
+          {...defaultProps}
+          onMonthChange={onMonthChange}
+          onYearChange={onYearChange}
+        />
+      );
+
+      fireEvent.press(screen.getByTestId('calendar-next'));
+
+      expect(onMonthChange).toHaveBeenCalledWith(7);
+      expect(onYearChange).not.toHaveBeenCalled();
+    });
+
+    it('prev arrow in January wraps to December of the previous year', () => {
+      const onMonthChange = jest.fn();
+      const onYearChange = jest.fn();
+      render(
+        <MonthCalendar
+          {...defaultProps}
+          month={0}
+          onMonthChange={onMonthChange}
+          onYearChange={onYearChange}
+        />
+      );
+
+      fireEvent.press(screen.getByTestId('calendar-prev'));
+
+      expect(onYearChange).toHaveBeenCalledWith(2025);
+      expect(onMonthChange).toHaveBeenCalledWith(11);
+    });
+
+    it('next arrow in December wraps to January of the next year', () => {
+      const onMonthChange = jest.fn();
+      const onYearChange = jest.fn();
+      render(
+        <MonthCalendar
+          {...defaultProps}
+          month={11}
+          onMonthChange={onMonthChange}
+          onYearChange={onYearChange}
+        />
+      );
+
+      fireEvent.press(screen.getByTestId('calendar-next'));
+
+      expect(onYearChange).toHaveBeenCalledWith(2027);
+      expect(onMonthChange).toHaveBeenCalledWith(0);
+    });
+
+    it('does not show the net income / net expense legend', () => {
+      render(<MonthCalendar {...defaultProps} />);
+
+      expect(screen.queryByTestId('calendar-legend')).toBeNull();
+      expect(screen.queryByText(/Net income/)).toBeNull();
+      expect(screen.queryByText(/Net expense/)).toBeNull();
+    });
+
+    it('tints net-expense days red, net-income days green, and leaves empty days plain', () => {
+      const txns = [
+        tx('a', new Date(2026, 6, 10), 'expense', 20000),
+        tx('b', new Date(2026, 6, 11), 'income', 50000),
+      ];
+      render(<MonthCalendar {...defaultProps} transactions={txns} />);
+
+      expect(bg('day-pill-10')).toBe(C.expenseLight);
+      expect(bg('day-pill-11')).toBe(C.incomeLight);
+      expect(bg('day-pill-12')).toBeUndefined();
+    });
   });
 });

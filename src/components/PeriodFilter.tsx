@@ -39,8 +39,8 @@ export default function PeriodFilter({
         >
           <Ionicons
             name={chartMode === 'bar' ? 'analytics-outline' : 'bar-chart-outline'}
-            size={16}
-            color={chartMode === 'line' ? C.primary : C.textMedium}
+            size={18}
+            color={C.primary}
           />
         </TouchableOpacity>
       )}
@@ -91,8 +91,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
     justifyContent: 'flex-end',
+    paddingBottom: 8,
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingTop: 4,
   },
   overlayBase: {
     alignItems: 'center',
@@ -135,31 +136,36 @@ const styles = StyleSheet.create({
   toggleBtn: {
     alignItems: 'center',
     backgroundColor: C.white,
-    borderColor: C.border,
     borderRadius: 20,
-    borderWidth: 1,
-    height: 32,
+    elevation: 2,
+    height: 40,
     justifyContent: 'center',
-    width: 32,
+    shadowColor: C.textDark,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    width: 40,
   },
   toggleBtnActive: {
     backgroundColor: C.primaryLight,
-    borderColor: C.primary,
   },
   yearBtn: {
     alignItems: 'center',
     backgroundColor: C.white,
-    borderColor: C.border,
     borderRadius: 20,
-    borderWidth: 1,
+    elevation: 2,
     flexDirection: 'row',
-    gap: 4,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    gap: 6,
+    height: 40,
+    paddingHorizontal: 18,
+    shadowColor: C.textDark,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
   },
   yearText: {
     color: C.textDark,
-    fontSize: 13,
-    fontWeight: '500',
+    fontSize: 15,
+    fontWeight: '600',
   },
 });

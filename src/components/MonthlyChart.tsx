@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { G, Rect, Line, Text as SvgText } from 'react-native-svg';
 import { C } from '@theme/index';
+import { cardStyles } from '@styles/index';
 import { useTransactionStore } from '@store/index';
 import { getMonthlyTotals, formatCurrency } from '@utils/currency';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
@@ -33,6 +34,9 @@ const TRACK_WIDTH = SLOT_WIDTH * MONTHS_IN_YEAR;
 const SNAP_DURATION_MS = 220;
 const FLING_PROJECTION_S = 0.12;
 const EMPTY_SCALE_MAX = 5000;
+const VALUE_PILL_WIDTH = 96;
+const VALUE_PILL_HEIGHT = 24;
+const VALUE_PILL_POINTER = 6;
 
 // Track offset that puts a month in the centre slot.
 const offsetForMonth = (month: number): number => {
@@ -182,13 +186,30 @@ export default function MonthlyChart({
       });
   }, [scrollX, dragStartX, dragMonth, selectedMonth, onMonthSelect]);
 
+  // Amount bubble above the active bar (layout/h3.png).
+  const activePill = useMemo(() => {
+    if (activeMonth === null) return null;
+    const net = monthlyData.find((d) => d.month === activeMonth)?.net ?? 0;
+    if (net === 0) return null;
+    const barHeight = Math.min(Math.abs(net) / maxTick, 1) * plotHeight;
+    const barY = yScale(0) - barHeight;
+    return {
+      label: formatCurrency(Math.abs(net)),
+      left: getCenterX(activeMonth) - VALUE_PILL_WIDTH / 2,
+      top: Math.max(0, barY - VALUE_PILL_HEIGHT - VALUE_PILL_POINTER),
+    };
+  }, [activeMonth, monthlyData, maxTick, plotHeight, yScale]);
+
   const hasYearData = monthlyData.some((d) => d.income > 0 || d.expense > 0);
 
   if (!hasYearData) {
     return (
-      <View style={styles.card}>
+      <View style={[cardStyles.card, styles.card]}>
         <View style={styles.header}>
           <View style={styles.titleRow}>
+            <View style={styles.titleIcon} testID="monthly-chart-title-icon">
+              <Ionicons name="bar-chart" size={18} color={C.primary} />
+            </View>
             <Text style={styles.title}>Monthly Net</Text>
             {onInfoPress && (
               <TouchableOpacity
@@ -196,7 +217,7 @@ export default function MonthlyChart({
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 testID="monthly-chart-info-btn"
               >
-                <Ionicons name="information-circle-outline" size={18} color={C.textLight} />
+                <Ionicons name="information-circle-outline" size={20} color={C.primary} />
               </TouchableOpacity>
             )}
           </View>
@@ -207,9 +228,12 @@ export default function MonthlyChart({
   }
 
   return (
-    <View style={styles.card}>
+    <View style={[cardStyles.card, styles.card]}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
+          <View style={styles.titleIcon} testID="monthly-chart-title-icon">
+            <Ionicons name="bar-chart" size={18} color={C.primary} />
+          </View>
           <Text style={styles.title}>Monthly Net</Text>
           {onInfoPress && (
             <TouchableOpacity
@@ -217,7 +241,7 @@ export default function MonthlyChart({
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               testID="monthly-chart-info-btn"
             >
-              <Ionicons name="information-circle-outline" size={18} color={C.textLight} />
+              <Ionicons name="information-circle-outline" size={20} color={C.primary} />
             </TouchableOpacity>
           )}
         </View>
@@ -271,18 +295,6 @@ export default function MonthlyChart({
 
                     return (
                       <G key={`bar-${monthIndex}`}>
-                        {isActive && net !== 0 && (
-                          <SvgText
-                            x={centerX}
-                            y={barY - 8}
-                            textAnchor="middle"
-                            fontSize={11}
-                            fontWeight="bold"
-                            fill={color}
-                          >
-                            {formatCurrency(Math.abs(net))}
-                          </SvgText>
-                        )}
                         {net !== 0 && (
                           <Rect
                             x={barX}
@@ -311,6 +323,19 @@ export default function MonthlyChart({
                 </G>
               </Svg>
 
+              {activePill && (
+                <View
+                  pointerEvents="none"
+                  testID="monthly-chart-value-pill"
+                  style={[styles.valuePill, { left: activePill.left, top: activePill.top }]}
+                >
+                  <Text style={styles.valuePillText} numberOfLines={1}>
+                    {activePill.label}
+                  </Text>
+                  <View style={styles.valuePillPointer} />
+                </View>
+              )}
+
               {monthlyData.map((d) => {
                 const monthIndex = d.month;
                 return (
@@ -337,16 +362,7 @@ export default function MonthlyChart({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: C.cardBg,
-    borderRadius: 16,
-    elevation: 3,
-    marginHorizontal: 16,
-    marginVertical: 8,
     padding: CARD_PADDING,
-    shadowColor: C.textDark,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
   },
   chartWrapper: {
     position: 'relative',
@@ -370,13 +386,21 @@ const styles = StyleSheet.create({
   },
   title: {
     color: C.textDark,
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  titleIcon: {
+    alignItems: 'center',
+    backgroundColor: C.primaryLight,
+    borderRadius: 10,
+    height: 32,
+    justifyContent: 'center',
+    width: 32,
   },
   titleRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 6,
+    gap: 10,
   },
   track: {
     height: CHART_HEIGHT,
@@ -389,5 +413,31 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     width: PLOT_WIDTH,
+  },
+  valuePill: {
+    alignItems: 'center',
+    backgroundColor: C.primaryLight,
+    borderRadius: 12,
+    height: VALUE_PILL_HEIGHT,
+    justifyContent: 'center',
+    position: 'absolute',
+    width: VALUE_PILL_WIDTH,
+  },
+  valuePillPointer: {
+    borderLeftColor: C.transparent,
+    borderLeftWidth: VALUE_PILL_POINTER,
+    borderRightColor: C.transparent,
+    borderRightWidth: VALUE_PILL_POINTER,
+    borderTopColor: C.primaryLight,
+    borderTopWidth: VALUE_PILL_POINTER,
+    bottom: -VALUE_PILL_POINTER,
+    height: 0,
+    position: 'absolute',
+    width: 0,
+  },
+  valuePillText: {
+    color: C.primary,
+    fontSize: 12,
+    fontWeight: '800',
   },
 });

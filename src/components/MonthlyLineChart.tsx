@@ -9,6 +9,7 @@ import Animated, {
 import Svg, { G, Line, Path, Circle, Text as SvgText } from 'react-native-svg';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { C } from '@theme/index';
+import { cardStyles } from '@styles/index';
 import { useTransactionStore } from '@store/index';
 import { getMonthlyTotals, formatCurrency } from '@utils/currency';
 
@@ -122,6 +123,9 @@ export default function MonthlyLineChart({
   const header = (
     <View style={styles.header}>
       <View style={styles.titleRow}>
+        <View style={styles.titleIcon} testID="monthly-line-chart-title-icon">
+          <Ionicons name="analytics" size={18} color={C.primary} />
+        </View>
         <Text style={styles.title}>Monthly Net</Text>
         {onInfoPress && (
           <TouchableOpacity
@@ -129,7 +133,7 @@ export default function MonthlyLineChart({
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             testID="monthly-chart-info-btn"
           >
-            <Ionicons name="information-circle-outline" size={18} color={C.textLight} />
+            <Ionicons name="information-circle-outline" size={20} color={C.primary} />
           </TouchableOpacity>
         )}
       </View>
@@ -138,7 +142,7 @@ export default function MonthlyLineChart({
 
   if (!hasYearData) {
     return (
-      <View style={styles.card} testID="monthly-line-chart">
+      <View style={[cardStyles.card, styles.card]} testID="monthly-line-chart">
         {header}
         <Text style={styles.emptyText}>No transactions in {selectedYear}</Text>
       </View>
@@ -152,7 +156,7 @@ export default function MonthlyLineChart({
   );
 
   return (
-    <View style={styles.card} testID="monthly-line-chart">
+    <View style={[cardStyles.card, styles.card]} testID="monthly-line-chart">
       {header}
       <View>
         <Svg width={CHART_WIDTH} height={CHART_HEIGHT}>
@@ -246,16 +250,7 @@ export default function MonthlyLineChart({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: C.cardBg,
-    borderRadius: 16,
-    elevation: 3,
-    marginHorizontal: 16,
-    marginVertical: 8,
     padding: CARD_PADDING,
-    shadowColor: C.textDark,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
   },
   emptyText: {
     color: C.textLight,
@@ -276,12 +271,20 @@ const styles = StyleSheet.create({
   },
   title: {
     color: C.textDark,
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  titleIcon: {
+    alignItems: 'center',
+    backgroundColor: C.primaryLight,
+    borderRadius: 10,
+    height: 32,
+    justifyContent: 'center',
+    width: 32,
   },
   titleRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 6,
+    gap: 10,
   },
 });

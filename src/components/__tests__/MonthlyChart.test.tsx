@@ -1,6 +1,6 @@
 import React from 'react';
 import { Dimensions, StyleSheet } from 'react-native';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react-native';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react-native';
 import { Gesture } from 'react-native-gesture-handler';
 import MonthlyChart from '@components/MonthlyChart';
 import { useTransactionStore } from '@store/index';
@@ -254,6 +254,23 @@ describe('MonthlyChart', () => {
     onSelect.mockClear();
     fireEvent.press(bars[4]);
     expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('shows the active month amount inside a value pill', () => {
+    useTransactionStore.setState({
+      allTransactions: [mockTransaction({ id: '1', amount: 50000, date: new Date('2026-05-15') })],
+    });
+    render(<MonthlyChart />);
+    fireEvent.press(screen.getAllByRole('button')[4]);
+
+    const pill = screen.getByTestId('monthly-chart-value-pill');
+    expect(within(pill).getByText(formatCurrency(50000))).toBeTruthy();
+  });
+
+  it('renders a mint icon tile next to the title', () => {
+    render(<MonthlyChart />);
+
+    expect(screen.getByTestId('monthly-chart-title-icon')).toBeTruthy();
   });
 
   it('shows only the amount above a tapped bar', () => {

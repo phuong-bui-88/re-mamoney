@@ -1,4 +1,6 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
+import { C } from '@theme/index';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import CategoryChart from '@components/CategoryChart';
 import { useTransactionStore } from '@store/index';
@@ -444,6 +446,52 @@ describe('CategoryChart', () => {
       fireEvent.press(screen.getByText(CATEGORY_LABELS.food));
 
       expect(screen.getByText('arrow-back')).toBeTruthy();
+    });
+  });
+
+  describe('h2 redesign', () => {
+    it('draws a light halo behind the donut, red-tinted for expenses', () => {
+      useTransactionStore.setState({ transactions: [mockTransaction({ id: '1' })] });
+      render(<CategoryChart />);
+
+      const halo = screen.getByTestId('donut-halo');
+      expect(StyleSheet.flatten(halo.props.style).borderColor).toBe(C.expenseLight);
+    });
+
+    it('stacks the donut above the halo so the halo never hides it', () => {
+      useTransactionStore.setState({ transactions: [mockTransaction({ id: '1' })] });
+      const { toJSON } = render(<CategoryChart />);
+
+      const layer = StyleSheet.flatten(screen.getByTestId('donut-svg-layer').props.style);
+      expect(layer.position).toBe('absolute');
+      const tree = JSON.stringify(toJSON());
+      expect(tree.indexOf('donut-svg-layer')).toBeGreaterThan(tree.indexOf('donut-halo'));
+    });
+
+    it('draws the halo as a ring so the donut centre stays white', () => {
+      useTransactionStore.setState({ transactions: [mockTransaction({ id: '1' })] });
+      render(<CategoryChart />);
+
+      const style = StyleSheet.flatten(screen.getByTestId('donut-halo').props.style);
+      expect(style.backgroundColor).toBeUndefined();
+      expect(style.borderWidth).toBeGreaterThan(0);
+    });
+
+    it('tints the halo green on the Income tab', () => {
+      useTransactionStore.setState({
+        transactions: [mockTransaction({ id: '1', type: 'income', category: 'salary' })],
+      });
+      render(<CategoryChart />);
+      fireEvent.press(screen.getByText('Income'));
+
+      const halo = screen.getByTestId('donut-halo');
+      expect(StyleSheet.flatten(halo.props.style).borderColor).toBe(C.incomeLight);
+    });
+
+    it('shows icons on the Expense / Income switch', () => {
+      render(<CategoryChart />);
+
+      expect(screen.getAllByTestId(/^segment-icon-/)).toHaveLength(2);
     });
   });
 });

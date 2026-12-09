@@ -1,28 +1,19 @@
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { View, StyleSheet, ScrollView } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useTransactionStore } from '@store/index';
 import { useAuthStore } from '@store/index';
 import firebaseService from '@services/firebase';
 import type { Transaction } from '@/types';
-import { MonthCalendar, DayTransactionsModal } from '@components/index';
-import { getMonthStart, getMonthEnd, formatCurrency } from '@utils/currency';
+import {
+  MonthCalendar,
+  DayTransactionsModal,
+  ScreenBackground,
+  ScreenHeader,
+  NetTotalCard,
+} from '@components/index';
+import { getMonthStart, getMonthEnd } from '@utils/currency';
 import { C } from '@theme/index';
-
-const MONTH_NAMES = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
 
 export default function TransactionListScreen(): React.ReactElement {
   const { selectedUser } = useAuthStore();
@@ -112,15 +103,15 @@ export default function TransactionListScreen(): React.ReactElement {
     [transactions]
   );
 
-  const summaryLabel = `Net total · ${MONTH_NAMES[selectedMonth]} ${selectedYear}:`;
-
   return (
     <View style={styles.container}>
+      <ScreenBackground />
       <ScrollView
         style={styles.scroll}
         showsVerticalScrollIndicator={false}
         testID="transaction-list-scroll"
       >
+        <ScreenHeader icon="wallet" title="Transactions" testID="transactions-header" />
         <MonthCalendar
           month={selectedMonth}
           year={selectedYear}
@@ -131,15 +122,7 @@ export default function TransactionListScreen(): React.ReactElement {
           onDayPress={handleDayPress}
         />
 
-        <View style={styles.netTotalCard}>
-          <View style={styles.summarySection}>
-            <Text style={styles.summaryLabel}>{summaryLabel}</Text>
-            <Text style={[styles.summaryAmount, netTotal >= 0 ? styles.income : styles.expense]}>
-              {netTotal >= 0 ? '+' : ''}
-              {formatCurrency(netTotal)}
-            </Text>
-          </View>
-        </View>
+        <NetTotalCard amount={netTotal} />
       </ScrollView>
 
       <DayTransactionsModal
@@ -156,42 +139,7 @@ const styles = StyleSheet.create({
     backgroundColor: C.bg,
     flex: 1,
   },
-  expense: {
-    color: C.red,
-  },
-  income: {
-    color: C.green,
-  },
-  netTotalCard: {
-    backgroundColor: C.cardBg,
-    borderColor: C.border,
-    borderRadius: 20,
-    borderWidth: 1,
-    elevation: 2,
-    marginBottom: 24,
-    marginHorizontal: 16,
-    marginVertical: 8,
-    padding: 20,
-    shadowColor: C.textDark,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-  },
   scroll: {
     flex: 1,
-  },
-  summaryAmount: {
-    fontSize: 24,
-    fontWeight: '800',
-  },
-  summaryLabel: {
-    color: C.textLight,
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  summarySection: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
   },
 });

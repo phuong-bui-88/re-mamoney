@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { C } from '@theme/index';
+import { cardStyles } from '@styles/index';
 import { formatCurrency } from '@utils/currency';
 
 interface StatisticsCardProps {
@@ -25,8 +26,10 @@ export default function StatisticsCard({
   const incomeRatio = income / total;
 
   return (
-    <View style={styles.card}>
+    <View style={[cardStyles.card, styles.card]}>
       <View style={styles.gradientHeader}>
+        <View style={styles.headerWave} pointerEvents="none" />
+        <View style={styles.headerWaveInner} pointerEvents="none" />
         <View style={styles.headerRow}>
           <Text style={styles.headerTitle}>Net Change</Text>
           {onInfoPress && (
@@ -34,12 +37,12 @@ export default function StatisticsCard({
               onPress={onInfoPress}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Ionicons name="information-circle-outline" size={18} color="rgba(255,255,255,0.7)" />
+              <Ionicons name="information-circle-outline" size={22} color={C.white} />
             </TouchableOpacity>
           )}
         </View>
         <View style={styles.netRow}>
-          <Ionicons name={isPositive ? 'arrow-up' : 'arrow-down'} size={22} color={C.white} />
+          <Ionicons name={isPositive ? 'arrow-up' : 'arrow-down'} size={30} color={C.white} />
           <Text style={styles.netAmount}>{formatCurrency(Math.abs(netChange))}</Text>
         </View>
       </View>
@@ -55,7 +58,7 @@ export default function StatisticsCard({
               {formatCurrency(expense)}
             </Text>
           </View>
-          <View style={styles.progressTrack}>
+          <View style={styles.progressTrack} testID="progress-track-expense">
             <View
               style={[
                 styles.progressFill,
@@ -73,7 +76,7 @@ export default function StatisticsCard({
             </View>
             <Text style={[styles.breakAmount, { color: C.income }]}>{formatCurrency(income)}</Text>
           </View>
-          <View style={styles.progressTrack}>
+          <View style={styles.progressTrack} testID="progress-track-income">
             <View
               style={[
                 styles.progressFill,
@@ -89,8 +92,8 @@ export default function StatisticsCard({
 
 const styles = StyleSheet.create({
   breakAmount: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
   },
   breakHeader: {
     alignItems: 'center',
@@ -98,62 +101,82 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   breakItem: {
-    gap: 6,
+    gap: 10,
   },
   breakLabel: {
-    color: C.textMedium,
-    fontSize: 13,
+    color: C.textDark,
+    fontSize: 16,
     fontWeight: '500',
   },
   breakLabelRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 6,
+    gap: 10,
   },
+  // White panel with rounded top corners that overlaps the teal header (layout/h3.png).
   breakdown: {
-    gap: 14,
-    padding: 16,
+    backgroundColor: C.cardBg,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    gap: 18,
+    marginTop: -18,
+    paddingBottom: 22,
+    paddingHorizontal: 20,
+    paddingTop: 22,
   },
   card: {
-    backgroundColor: C.cardBg,
-    borderRadius: 16,
-    elevation: 3,
-    marginHorizontal: 16,
-    marginVertical: 8,
     overflow: 'hidden',
-    shadowColor: C.textDark,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
   },
   dot: {
-    borderRadius: 4,
-    height: 8,
-    width: 8,
+    borderRadius: 5,
+    height: 10,
+    width: 10,
   },
   gradientHeader: {
     backgroundColor: C.primary,
-    paddingBottom: 20,
+    overflow: 'hidden',
+    paddingBottom: 34,
     paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingTop: 18,
   },
   headerRow: {
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   headerTitle: {
     color: C.white,
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.5,
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
+  },
+  // Two soft white circles bottom-right give the header its wave (layout/h3.png).
+  headerWave: {
+    backgroundColor: C.white,
+    borderRadius: 200,
+    bottom: -150,
+    height: 260,
+    opacity: 0.1,
+    position: 'absolute',
+    right: -60,
+    width: 360,
+  },
+  headerWaveInner: {
+    backgroundColor: C.white,
+    borderRadius: 160,
+    bottom: -170,
+    height: 240,
+    opacity: 0.12,
+    position: 'absolute',
+    right: -120,
+    width: 280,
   },
   netAmount: {
     color: C.white,
-    fontSize: 32,
-    fontWeight: '700',
+    fontSize: 36,
+    fontWeight: '800',
   },
   netRow: {
     alignItems: 'center',
@@ -161,13 +184,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   progressFill: {
-    borderRadius: 2,
+    borderRadius: 4,
     height: '100%',
   },
   progressTrack: {
-    backgroundColor: C.border,
-    borderRadius: 2,
-    height: 4,
+    backgroundColor: C.grayLight,
+    borderRadius: 4,
+    height: 8,
     overflow: 'hidden',
   },
 });

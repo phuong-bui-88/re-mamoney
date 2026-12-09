@@ -4,6 +4,7 @@ import { Ionicons } from '@react-native-vector-icons/ionicons';
 import type { Transaction } from '@/types';
 import { formatCompactNet } from '@utils/currency';
 import { C } from '@theme/index';
+import { cardStyles } from '@styles/index';
 
 const MONTHS_SHORT = [
   'Jan',
@@ -86,20 +87,59 @@ export default function MonthCalendar({
     return out;
   }, [cells]);
 
+  const goPrev = (): void => {
+    if (month === 0) {
+      onYearChange(year - 1);
+      onMonthChange(11);
+    } else {
+      onMonthChange(month - 1);
+    }
+  };
+
+  const goNext = (): void => {
+    if (month === 11) {
+      onYearChange(year + 1);
+      onMonthChange(0);
+    } else {
+      onMonthChange(month + 1);
+    }
+  };
+
   return (
-    <View style={styles.container}>
-      <TouchableOpacity
-        style={styles.header}
-        onPress={() => setPickerOpen(true)}
-        activeOpacity={0.7}
-        testID="calendar-header"
-      >
-        <Ionicons name="calendar-outline" size={18} color={C.primary} />
-        <Text style={styles.headerText}>
-          {MONTHS_SHORT[month]} {year}
-        </Text>
-        <Ionicons name="chevron-down" size={14} color={C.textMedium} />
-      </TouchableOpacity>
+    <View style={[cardStyles.card, styles.container]}>
+      <View style={styles.headerRow}>
+        <TouchableOpacity
+          style={styles.navButton}
+          onPress={goPrev}
+          activeOpacity={0.7}
+          testID="calendar-prev"
+          accessibilityLabel="Previous month"
+        >
+          <Ionicons name="chevron-back" size={20} color={C.textDark} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.header}
+          onPress={() => setPickerOpen(true)}
+          activeOpacity={0.7}
+          testID="calendar-header"
+        >
+          <Ionicons name="calendar-outline" size={22} color={C.primary} />
+          <Text style={styles.headerText}>
+            {MONTHS_SHORT[month]} {year}
+          </Text>
+          <Ionicons name="chevron-down" size={16} color={C.textDark} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.navButton}
+          onPress={goNext}
+          activeOpacity={0.7}
+          testID="calendar-next"
+          accessibilityLabel="Next month"
+        >
+          <Ionicons name="chevron-forward" size={20} color={C.textDark} />
+        </TouchableOpacity>
+      </View>
+      <View style={styles.headerDivider} />
 
       <View style={styles.weekdayRow}>
         {WEEKDAYS.map((w) => (
@@ -128,28 +168,31 @@ export default function MonthCalendar({
                 >
                   <View
                     style={[
-                      styles.dayNumberWrap,
-                      isToday && styles.todayWrap,
-                      isSelected && styles.selectedWrap,
+                      styles.dayPill,
+                      net !== undefined && net < 0 && styles.expensePill,
+                      net !== undefined && net > 0 && styles.incomePill,
+                      net === 0 && styles.neutralPill,
                     ]}
-                    testID={isToday ? 'today-circle' : isSelected ? 'selected-circle' : undefined}
+                    testID={`day-pill-${day}`}
                   >
-                    <Text
+                    <View
                       style={[
-                        styles.dayText,
-                        isToday && styles.todayText,
-                        isSelected && styles.selectedText,
+                        styles.dayNumberWrap,
+                        isToday && styles.todayWrap,
+                        isSelected && styles.selectedWrap,
                       ]}
+                      testID={isToday ? 'today-circle' : isSelected ? 'selected-circle' : undefined}
                     >
-                      {day}
-                    </Text>
-                  </View>
-                  {matchingDays.includes(day) && (
-                    <View style={styles.matchingDotWrap}>
-                      <View style={styles.matchingDot} testID="matching-dot" />
+                      <Text
+                        style={[
+                          styles.dayText,
+                          isToday && styles.todayText,
+                          isSelected && styles.selectedText,
+                        ]}
+                      >
+                        {day}
+                      </Text>
                     </View>
-                  )}
-                  <View style={styles.amountSlot}>
                     {net !== undefined && (
                       <Text
                         style={[
@@ -162,14 +205,17 @@ export default function MonthCalendar({
                       </Text>
                     )}
                   </View>
+                  {matchingDays.includes(day) && (
+                    <View style={styles.matchingDotWrap}>
+                      <View style={styles.matchingDot} testID="matching-dot" />
+                    </View>
+                  )}
                 </TouchableOpacity>
               </View>
             );
           })}
         </View>
       ))}
-
-      <Text style={styles.legend}>green = net income · red = net expense</Text>
 
       <Modal visible={pickerOpen} transparent animationType="fade">
         <TouchableOpacity
@@ -220,69 +266,78 @@ export default function MonthCalendar({
 }
 
 const styles = StyleSheet.create({
-  amountSlot: {
-    height: 13,
-    justifyContent: 'center',
-  },
   amountText: {
-    fontSize: 9,
+    color: C.textMedium,
+    fontSize: 12,
     fontWeight: '600',
+    marginTop: 1,
   },
   cell: {
     alignItems: 'center',
     flex: 1,
   },
   container: {
-    backgroundColor: C.cardBg,
-    borderRadius: 16,
-    elevation: 3,
-    marginHorizontal: 16,
-    marginVertical: 8,
-    padding: 12,
-    shadowColor: C.textDark,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
+    padding: 16,
   },
   dayButton: {
     alignItems: 'center',
-    paddingVertical: 2,
+    paddingVertical: 3,
     width: '100%',
   },
   dayNumberWrap: {
     alignItems: 'center',
-    borderRadius: 13,
-    height: 26,
+    borderRadius: 15,
+    height: 30,
     justifyContent: 'center',
-    width: 26,
+    width: 30,
+  },
+  dayPill: {
+    alignItems: 'center',
+    borderRadius: 14,
+    justifyContent: 'center',
+    minHeight: 52,
+    paddingHorizontal: 4,
+    paddingVertical: 3,
+    width: '92%',
   },
   dayText: {
     color: C.textDark,
-    fontSize: 13,
+    fontSize: 17,
+    fontWeight: '500',
+  },
+  expensePill: {
+    backgroundColor: C.expenseLight,
   },
   expenseText: {
     color: C.red,
   },
   header: {
     alignItems: 'center',
+    flex: 1,
     flexDirection: 'row',
-    gap: 6,
+    gap: 8,
     justifyContent: 'center',
     paddingVertical: 4,
   },
+  headerDivider: {
+    backgroundColor: C.divider,
+    height: 1,
+    marginTop: 12,
+  },
+  headerRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
   headerText: {
     color: C.textDark,
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 22,
+    fontWeight: '800',
+  },
+  incomePill: {
+    backgroundColor: C.incomeLight,
   },
   incomeText: {
     color: C.green,
-  },
-  legend: {
-    color: C.textLight,
-    fontSize: 10,
-    marginTop: 6,
-    textAlign: 'center',
   },
   matchingDot: {
     backgroundColor: C.primary,
@@ -320,6 +375,17 @@ const styles = StyleSheet.create({
   monthItemTextActive: {
     color: C.primary,
     fontWeight: '700',
+  },
+  navButton: {
+    alignItems: 'center',
+    backgroundColor: C.grayLight,
+    borderRadius: 18,
+    height: 36,
+    justifyContent: 'center',
+    width: 36,
+  },
+  neutralPill: {
+    backgroundColor: C.grayLight,
   },
   overlay: {
     alignItems: 'center',
@@ -361,13 +427,14 @@ const styles = StyleSheet.create({
   },
   weekdayRow: {
     flexDirection: 'row',
-    marginTop: 8,
+    marginBottom: 4,
+    marginTop: 10,
   },
   weekdayText: {
-    color: C.textMuted,
+    color: C.textLight,
     flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '500',
     textAlign: 'center',
   },
   yearItem: {

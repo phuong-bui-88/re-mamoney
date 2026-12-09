@@ -11,3 +11,7 @@ export { default as CategoryBreakdownRow } from './CategoryBreakdownRow';
 export { default as MonthlyChart } from './MonthlyChart';
 export { default as DayTransactionsModal } from './DayTransactionsModal';
 export { default as MonthlyLineChart } from './MonthlyLineChart';
+export { default as TabBarLabel } from './TabBarLabel';
+export { default as ScreenBackground } from './ScreenBackground';
+export { default as ScreenHeader } from './ScreenHeader';
+export { default as NetTotalCard } from './NetTotalCard';

@@ -10,6 +10,8 @@ import HomeScreen from '@screens/HomeScreen';
 import LoginScreen from '@screens/LoginScreen';
 import SettingsScreen from '@screens/SettingsScreen';
 import TransactionListScreen from '@screens/TransactionListScreen';
+import TabBarLabel from '@components/TabBarLabel';
+import { TAB_BAR_CLEARANCE, TAB_BAR_HEIGHT, TAB_BAR_INSET } from '@theme/index';
 import firebaseService from '@services/firebase';
 import * as deviceUsersService from '@services/deviceUsers';
 import { getDeviceId } from '@utils/device';
@@ -20,7 +22,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-const C = { white: '#fff' };
+const C = { white: '#fff', shadow: '#1a1a2e', bg: '#F5F7FA' };
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -44,6 +46,28 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
   },
+  // The tab bar floats over the scene: keep every tab's content clear of it.
+  sceneClearOfTabBar: {
+    backgroundColor: C.bg,
+    paddingBottom: TAB_BAR_CLEARANCE,
+  },
+  tabBar: {
+    backgroundColor: C.white,
+    borderRadius: 28,
+    borderTopWidth: 0,
+    bottom: TAB_BAR_INSET,
+    elevation: 8,
+    height: TAB_BAR_HEIGHT,
+    left: TAB_BAR_INSET,
+    paddingBottom: 8,
+    paddingTop: 8,
+    position: 'absolute',
+    right: TAB_BAR_INSET,
+    shadowColor: C.shadow,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+  },
 });
 
 function AddTransactionHeaderLeft(): React.ReactElement {
@@ -59,9 +83,12 @@ function HomeTabNavigator() {
   const { keyboardOpen } = useWebKeyboard();
   return (
     <Tab.Navigator
+      // Web, keyboard open: the tab bar is hidden, so no clearance is needed.
+      sceneContainerStyle={keyboardOpen ? undefined : styles.sceneClearOfTabBar}
       screenOptions={{
         tabBarActiveTintColor: '#00BFA5',
         tabBarInactiveTintColor: '#999',
+        tabBarStyle: styles.tabBar,
         // Web: hide the tab bar so the input bar sits directly on the keyboard.
         ...(keyboardOpen && { tabBarStyle: { display: 'none' } }),
       }}
@@ -70,7 +97,10 @@ function HomeTabNavigator() {
         name="Dashboard"
         component={HomeScreen}
         options={{
-          tabBarLabel: 'Dashboard',
+          headerShown: false,
+          tabBarLabel: ({ focused, color }) => (
+            <TabBarLabel label="Dashboard" focused={focused} color={color} />
+          ),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="home-outline" size={size} color={color} />
           ),
@@ -80,7 +110,10 @@ function HomeTabNavigator() {
         name="Transactions"
         component={TransactionListScreen}
         options={{
-          tabBarLabel: 'Transactions',
+          headerShown: false,
+          tabBarLabel: ({ focused, color }) => (
+            <TabBarLabel label="Transactions" focused={focused} color={color} />
+          ),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="list-outline" size={size} color={color} />
           ),
@@ -90,7 +123,9 @@ function HomeTabNavigator() {
         name="Ask"
         component={AskScreen}
         options={{
-          tabBarLabel: 'Ask AI',
+          tabBarLabel: ({ focused, color }) => (
+            <TabBarLabel label="Ask AI" focused={focused} color={color} />
+          ),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="chatbubble-ellipses-outline" size={size} color={color} />
           ),
@@ -100,7 +135,10 @@ function HomeTabNavigator() {
         name="Settings"
         component={SettingsScreen}
         options={{
-          tabBarLabel: 'Settings',
+          headerShown: false,
+          tabBarLabel: ({ focused, color }) => (
+            <TabBarLabel label="Settings" focused={focused} color={color} />
+          ),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="settings-outline" size={size} color={color} />
           ),

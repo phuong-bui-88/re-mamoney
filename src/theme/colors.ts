@@ -20,8 +20,10 @@ export const C = {
   primaryLight: '#E0F2F1',
   expense: '#F44336',
   expenseLight: '#FFEBEE',
+  expenseStrong: '#E11D48',
   income: '#4CAF50',
   incomeLight: '#E8F5E9',
   chartLabel: '#666',
   overlay: 'rgba(0,0,0,0.4)',
+  transparent: 'transparent',
 };
