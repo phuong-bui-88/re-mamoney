@@ -17,11 +17,15 @@ import * as Clipboard from 'expo-clipboard';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useTransactionStore, useAuthStore } from '@store/index';
+import { useTourStore } from '@store/tourStore';
 import { parseTransactionText } from '@utils/parseTransactionText';
 import type { Transaction } from '@/types';
 import { formatCurrency } from '@utils/currency';
 import { C } from '@theme/index';
+import { TOURS } from '@utils/tour';
 import FilteredTransactionList from './FilteredTransactionList';
+import TourHint from './TourHint';
+import { tourRing } from '@styles/index';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -62,6 +66,22 @@ export default function DayTransactionsModal({
     setError(null);
   }, [dayKey]);
 
+  // Tell the hands-on guide whether a day window is open.
+  const isOpen = date !== null;
+  useEffect(() => {
+    const { notify } = useTourStore.getState();
+    notify(isOpen ? 'day-opened' : 'day-closed');
+    return () => {
+      if (isOpen) useTourStore.getState().notify('day-closed');
+    };
+  }, [isOpen]);
+
+  // The control the current hands-on guide step points at, if any.
+  const tourWaitFor = useTourStore((state) =>
+    state.active ? TOURS[state.tour].steps[state.step]?.waitFor : undefined
+  );
+  const tourTargetId = useTourStore((state) => (state.active ? state.targetId : null));
+
   useEffect(() => {
     if (!adding) return;
     const t = setTimeout(() => inputRef.current?.focus(), 100);
@@ -90,9 +110,10 @@ export default function DayTransactionsModal({
       for (const [i, tx] of result.transactions.entries()) {
         const txDate = new Date(date);
         txDate.setHours(now.getHours(), now.getMinutes(), now.getSeconds() + i, 0);
-        await useTransactionStore
+        const saved = await useTransactionStore
           .getState()
           .addTransaction({ userId: selectedUser.id, ...tx, date: txDate });
+        if (saved) useTourStore.getState().notify('transaction-added', saved.id);
       }
       setInputText('');
     } catch (e) {
@@ -147,8 +168,12 @@ export default function DayTransactionsModal({
                     <Text style={styles.title}>{formatDayTitle(date)}</Text>
                     <View style={styles.headerActions}>
                       <TouchableOpacity
-                        onPress={() => setAdding(true)}
+                        onPress={() => {
+                          setAdding(true);
+                          useTourStore.getState().notify('add-opened');
+                        }}
                         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        style={[styles.addBtn, tourWaitFor === 'add-opened' && tourRing.ring]}
                         testID="day-modal-add"
                         accessibilityLabel="Add transaction"
                       >
@@ -173,6 +198,7 @@ export default function DayTransactionsModal({
                       {formatCurrency(netTotal)}
                     </Text>
                   </View>
+                  <TourHint where="day-modal" />
                   <ScrollView
                     ref={listRef}
                     onContentSizeChange={handleContentSizeChange}
@@ -184,12 +210,22 @@ export default function DayTransactionsModal({
                       filterMode="day"
                       selectedDate={date}
                       onTransactionPress={onTransactionPress}
+                      highlightId={
+                        tourWaitFor === 'edit-opened' || tourWaitFor === 'transaction-deleted'
+                          ? tourTargetId
+                          : null
+                      }
                     />
                   </ScrollView>
                   {adding && (
                     <View style={styles.inputArea}>
                       {error && <Text style={styles.errorText}>{error}</Text>}
-                      <View style={styles.inputRow}>
+                      <View
+                        style={[
+                          styles.inputRow,
+                          tourWaitFor === 'transaction-added' && [tourRing.ring, styles.inputRing],
+                        ]}
+                      >
                         <TextInput
                           ref={inputRef}
                           testID="day-modal-input"
@@ -242,6 +278,10 @@ export default function DayTransactionsModal({
 }
 
 export const styles = StyleSheet.create({
+  addBtn: {
+    borderRadius: 14,
+    padding: 2,
+  },
   card: {
     backgroundColor: C.bg,
     borderRadius: 16,
@@ -292,6 +332,10 @@ export const styles = StyleSheet.create({
     borderTopWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 8,
+  },
+  inputRing: {
+    borderRadius: 14,
+    paddingHorizontal: 4,
   },
   inputRow: {
     alignItems: 'center',

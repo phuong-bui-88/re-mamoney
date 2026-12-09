@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useTransactionStore } from '@store/index';
+import { useTourStore } from '@store/tourStore';
 import type { Transaction } from '@/types';
 import { formatCurrency } from '@utils/currency';
 import { matchesSearch } from '@utils/search';
@@ -19,6 +20,8 @@ interface FilteredTransactionListProps {
   selectedDate?: Date | null;
   searchQuery?: string;
   onTransactionPress?: (transaction: Transaction) => void;
+  /** Row the hands-on guide points at. */
+  highlightId?: string | null;
 }
 
 interface ListSegment {
@@ -34,6 +37,7 @@ export default function FilteredTransactionList({
   selectedDate,
   searchQuery,
   onTransactionPress,
+  highlightId,
 }: FilteredTransactionListProps): React.ReactElement {
   const { transactions } = useTransactionStore();
 
@@ -107,8 +111,13 @@ export default function FilteredTransactionList({
     return segs;
   }, [filtered]);
 
-  const handleDelete = (id: string) => {
-    useTransactionStore.getState().deleteTransaction(id);
+  const handleDelete = async (id: string): Promise<void> => {
+    try {
+      await useTransactionStore.getState().deleteTransaction(id);
+      useTourStore.getState().notify('transaction-deleted', id);
+    } catch {
+      // The store keeps the error.
+    }
   };
 
   const renderRow = (transaction: Transaction, insideGroup: boolean): React.ReactElement => (
@@ -118,6 +127,7 @@ export default function FilteredTransactionList({
       onDelete={handleDelete}
       onPress={onTransactionPress}
       insideGroup={insideGroup}
+      highlighted={!!highlightId && transaction.id === highlightId}
     />
   );
 

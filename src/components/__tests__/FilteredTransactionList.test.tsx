@@ -1,9 +1,10 @@
 import React from 'react';
 import { Text } from 'react-native';
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import FilteredTransactionList from '@components/FilteredTransactionList';
 import TransactionRow from '@components/TransactionRow';
 import { useTransactionStore } from '@store/index';
+import { useTourStore } from '@store/tourStore';
 
 const mockTransaction = (overrides: Record<string, unknown> = {}) => ({
   id: 'tx-1',
@@ -663,5 +664,58 @@ describe('FilteredTransactionList', () => {
       expect(screen.getByText('Coffee')).toBeTruthy();
       expect(screen.getByText('Bus')).toBeTruthy();
     });
+  });
+});
+
+describe('FilteredTransactionList – hands-on guide', () => {
+  const day = new Date('2026-07-15T00:00:00');
+
+  afterEach(() => {
+    useTourStore.setState({ active: false, tour: 'basics', step: 0, targetId: null });
+  });
+
+  it('highlights only the row the guide points at', () => {
+    useTransactionStore.setState({
+      transactions: [mockTransaction(), mockTransaction({ id: 'tx-2', description: 'Taxi' })],
+    });
+    render(<FilteredTransactionList filterMode="day" selectedDate={day} highlightId="tx-2" />);
+    const rows = screen.UNSAFE_getAllByType(TransactionRow);
+    expect(rows.map((r) => r.props.highlighted)).toEqual([false, true]);
+  });
+
+  it("a swipe-delete of the user's transaction moves the guide to All set", async () => {
+    const deleteTransaction = jest.fn().mockResolvedValue(undefined);
+    useTransactionStore.setState({ transactions: [mockTransaction()], deleteTransaction } as never);
+    useTourStore.setState({ active: true, tour: 'transactions', step: 4, targetId: 'tx-1' });
+    render(<FilteredTransactionList filterMode="day" selectedDate={day} />);
+    await act(async () => {
+      await screen.UNSAFE_getByType(TransactionRow).props.onDelete('tx-1');
+    });
+    expect(deleteTransaction).toHaveBeenCalledWith('tx-1');
+    expect(useTourStore.getState().step).toBe(5);
+  });
+
+  it('a failed delete does not move the guide', async () => {
+    const deleteTransaction = jest.fn().mockRejectedValue(new Error('offline'));
+    useTransactionStore.setState({ transactions: [mockTransaction()], deleteTransaction } as never);
+    useTourStore.setState({ active: true, tour: 'transactions', step: 4, targetId: 'tx-1' });
+    render(<FilteredTransactionList filterMode="day" selectedDate={day} />);
+    await act(async () => {
+      await screen.UNSAFE_getByType(TransactionRow).props.onDelete('tx-1');
+    });
+    expect(useTourStore.getState().step).toBe(4);
+  });
+});
+
+describe('TransactionRow – highlighted', () => {
+  it('shows a "Your transaction" label and a ring', () => {
+    render(<TransactionRow transaction={mockTransaction()} highlighted />);
+    expect(screen.getByTestId('tour-target-row')).toBeTruthy();
+    expect(screen.getByText('Your transaction')).toBeTruthy();
+  });
+
+  it('is plain when not highlighted', () => {
+    render(<TransactionRow transaction={mockTransaction()} />);
+    expect(screen.queryByTestId('tour-target-row')).toBeNull();
   });
 });

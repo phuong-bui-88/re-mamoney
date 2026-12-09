@@ -3,6 +3,7 @@ import { View, StyleSheet, ScrollView } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useTransactionStore } from '@store/index';
 import { useAuthStore } from '@store/index';
+import { useTourStore } from '@store/tourStore';
 import firebaseService from '@services/firebase';
 import type { Transaction } from '@/types';
 import {
@@ -90,6 +91,7 @@ export default function TransactionListScreen(): React.ReactElement {
 
   const handlePopupTransactionPress = useCallback(
     (transaction: Transaction) => {
+      useTourStore.getState().notify('edit-opened', transaction.id);
       setPopupDate(null);
       (navigation.getParent() as any)?.navigate('EditTransaction', {
         transactionId: transaction.id,

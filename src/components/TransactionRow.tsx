@@ -6,6 +6,7 @@ import { Ionicons } from '@react-native-vector-icons/ionicons';
 import type { Transaction } from '@/types';
 import { formatCurrency, formatDate } from '@utils/currency';
 import { CATEGORY_ICONS, CATEGORY_COLORS, FALLBACK_COLORS } from '@utils/categories';
+import { C as T } from '@theme/index';
 
 const C = {
   white: '#fff',
@@ -22,6 +23,8 @@ interface TransactionRowProps {
   onDelete?: (id: string) => void;
   onPress?: (transaction: Transaction) => void;
   insideGroup?: boolean;
+  /** The hands-on guide points at this row (the user's own transaction). */
+  highlighted?: boolean;
 }
 
 function DeleteAction({ progress }: { progress: SharedValue<number> }) {
@@ -36,6 +39,7 @@ export default function TransactionRow({
   onDelete,
   onPress,
   insideGroup,
+  highlighted,
 }: TransactionRowProps): React.ReactElement {
   const renderLeftActions = (progress: SharedValue<number>) => <DeleteAction progress={progress} />;
 
@@ -48,7 +52,13 @@ export default function TransactionRow({
   }
 
   const rowContent = (
-    <View style={[styles.container, insideGroup && styles.containerGrouped]}>
+    <View
+      style={[
+        styles.container,
+        insideGroup && styles.containerGrouped,
+        highlighted && styles.containerTarget,
+      ]}
+    >
       <View style={[styles.iconBg, { backgroundColor: catColor }]}>
         <Ionicons name={catIcon as any} size={16} color="#fff" />
       </View>
@@ -74,18 +84,27 @@ export default function TransactionRow({
     rowContent
   );
 
-  if (onDelete) {
-    return (
-      <ReanimatedSwipeable
-        renderLeftActions={renderLeftActions}
-        onSwipeableOpen={() => onDelete(transaction.id)}
-      >
-        {row}
-      </ReanimatedSwipeable>
-    );
-  }
+  const swipeable = onDelete ? (
+    <ReanimatedSwipeable
+      renderLeftActions={renderLeftActions}
+      onSwipeableOpen={() => onDelete(transaction.id)}
+    >
+      {row}
+    </ReanimatedSwipeable>
+  ) : (
+    row
+  );
 
-  return row;
+  if (!highlighted) return swipeable;
+
+  return (
+    <View testID="tour-target-row">
+      <Text style={[styles.targetLabel, insideGroup && styles.targetLabelGrouped]}>
+        Your transaction
+      </Text>
+      {swipeable}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -110,6 +129,10 @@ const styles = StyleSheet.create({
   containerGrouped: {
     marginHorizontal: 0,
     marginVertical: 2,
+  },
+  containerTarget: {
+    borderColor: T.primary,
+    borderWidth: 2,
   },
   date: {
     color: C.textLight,
@@ -144,5 +167,15 @@ const styles = StyleSheet.create({
   info: {
     flex: 1,
     marginRight: 12,
+  },
+  targetLabel: {
+    color: T.primary,
+    fontSize: 12,
+    fontWeight: '700',
+    marginHorizontal: 18,
+    marginTop: 6,
+  },
+  targetLabelGrouped: {
+    marginHorizontal: 2,
   },
 });

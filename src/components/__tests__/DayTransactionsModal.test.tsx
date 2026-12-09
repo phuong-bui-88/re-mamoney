@@ -6,6 +6,7 @@ import { useAuthStore } from '@store/index';
 import { parseTransactionText } from '@utils/parseTransactionText';
 import DayTransactionsModal, { formatDayTitle } from '@components/DayTransactionsModal';
 import { useTransactionStore } from '@store/index';
+import { useTourStore } from '@store/tourStore';
 
 jest.mock('@utils/parseTransactionText', () => ({ parseTransactionText: jest.fn() }));
 
@@ -328,5 +329,89 @@ describe('DayTransactionsModal', () => {
     const style = StyleSheet.flatten(scroll.props.style);
     expect(style.flexShrink).toBe(1);
     expect(style.minHeight).toBe(0);
+  });
+});
+
+describe('DayTransactionsModal – hands-on guide', () => {
+  const day = new Date(2026, 6, 10);
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    useAuthStore.setState({ selectedUser: { id: 'user-1' } } as never);
+    useTourStore.setState({
+      active: true,
+      tour: 'transactions',
+      step: 0,
+      userId: 'user-1',
+      targetId: null,
+      dayOpen: false,
+    });
+  });
+
+  afterEach(() => {
+    useTourStore.setState({
+      active: false,
+      tour: 'basics',
+      step: 0,
+      targetId: null,
+      dayOpen: false,
+    });
+  });
+
+  it('tells the guide when the day window opens and closes', () => {
+    const { rerender } = render(<DayTransactionsModal date={day} onClose={jest.fn()} />);
+    expect(useTourStore.getState().dayOpen).toBe(true);
+    rerender(<DayTransactionsModal date={null} onClose={jest.fn()} />);
+    expect(useTourStore.getState().dayOpen).toBe(false);
+  });
+
+  it('step 1: shows the instruction inside the window and rings the + button', () => {
+    render(<DayTransactionsModal date={day} onClose={jest.fn()} />);
+    expect(screen.getByTestId('tour-hint-text').props.children).toBe(
+      'Create: tap + to add a transaction to this day.'
+    );
+    const addStyle = StyleSheet.flatten(screen.getByTestId('day-modal-add').props.style);
+    expect(addStyle.borderWidth).toBe(2);
+  });
+
+  it('tapping + moves the guide to "type it, then Send" and rings the input', () => {
+    render(<DayTransactionsModal date={day} onClose={jest.fn()} />);
+    fireEvent.press(screen.getByTestId('day-modal-add'));
+    expect(useTourStore.getState().step).toBe(1);
+    expect(screen.getByTestId('tour-hint-text').props.children).toMatch(/^Type what you spent/);
+    const ringed = screen.getByTestId('day-modal-input').parent?.parent;
+    expect(StyleSheet.flatten(ringed?.props.style).borderWidth).toBe(2);
+  });
+
+  it("saving the user's transaction remembers it and moves to Update", async () => {
+    (parseTransactionText as jest.Mock).mockResolvedValue({
+      transactions: [{ type: 'expense', amount: 30000, category: 'food', description: 'Mine' }],
+    });
+    const addTransaction = jest.fn().mockResolvedValue(tx({ id: 'mine' }));
+    useTransactionStore.setState({ addTransaction } as never);
+    render(<DayTransactionsModal date={day} onClose={jest.fn()} />);
+    fireEvent.press(screen.getByTestId('day-modal-add'));
+    fireEvent.changeText(screen.getByTestId('day-modal-input'), 'anything the user typed');
+    fireEvent(screen.getByTestId('day-modal-send'), 'pressIn');
+    await waitFor(() => expect(useTourStore.getState().step).toBe(2));
+    expect(useTourStore.getState().targetId).toBe('mine');
+  });
+
+  it('Update step: rings the user\'s own row with "Your transaction"', () => {
+    useTourStore.setState({ step: 2, targetId: 'b' });
+    render(<DayTransactionsModal date={day} onClose={jest.fn()} />);
+    const target = screen.getByTestId('tour-target-row');
+    expect(within(target).getByText('Taxi')).toBeTruthy();
+    expect(within(target).getByText('Your transaction')).toBeTruthy();
+    expect(screen.getAllByTestId('tour-target-row')).toHaveLength(1);
+  });
+
+  it('no hint and no ring when the guide is not running', () => {
+    useTourStore.setState({ active: false });
+    render(<DayTransactionsModal date={day} onClose={jest.fn()} />);
+    expect(screen.queryByTestId('tour-hint-bubble')).toBeNull();
+    expect(screen.queryByTestId('tour-target-row')).toBeNull();
+    const addStyle = StyleSheet.flatten(screen.getByTestId('day-modal-add').props.style);
+    expect(addStyle.borderWidth).toBeUndefined();
   });
 });

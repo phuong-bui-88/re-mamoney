@@ -222,7 +222,7 @@ interface TransactionStore {
   setFilter: (filter: TransactionFilter) => void;
   addTransaction: (
     transaction: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt'>
-  ) => Promise<void>;
+  ) => Promise<Transaction>;
   updateTransaction: (id: string, updates: Partial<Transaction>) => Promise<void>;
   deleteTransaction: (id: string) => Promise<void>;
   loadTransactions: (filter: TransactionFilter) => Promise<void>;
@@ -282,6 +282,7 @@ export const useTransactionStore = create<TransactionStore>((set, get) => ({
       const merged = allTransactions.filter((t) => t.id !== newTransaction.id);
       get().setAllTransactions([...merged, newTransaction]);
       set({ isLoading: false });
+      return newTransaction;
     } catch (error) {
       set({ error: (error as Error).message, isLoading: false });
       throw error;

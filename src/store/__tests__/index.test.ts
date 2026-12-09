@@ -160,6 +160,23 @@ describe('useTransactionStore', () => {
       expect(state.allTransactions[0].id).toBe('new-id');
       expect(firebaseService.addTransaction).toHaveBeenCalledTimes(1);
     });
+
+    it('returns the saved transaction so callers know its id', async () => {
+      (firebaseService.addTransaction as jest.Mock).mockResolvedValue(
+        mockTransaction({ id: 'saved-id' })
+      );
+
+      const saved = await useTransactionStore.getState().addTransaction({
+        userId: 'user-1',
+        type: 'expense',
+        amount: 1000,
+        category: 'food',
+        description: 'x',
+        date: new Date('2026-07-20'),
+      });
+
+      expect(saved.id).toBe('saved-id');
+    });
   });
 
   describe('deleteTransaction', () => {

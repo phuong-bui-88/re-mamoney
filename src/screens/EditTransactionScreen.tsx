@@ -16,6 +16,10 @@ import {
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTransactionStore } from '@store/index';
+import { useTourStore } from '@store/tourStore';
+import TourHint from '@components/TourHint';
+import { tourRing } from '@styles/index';
+import { TOURS } from '@utils/tour';
 import { formatCurrency, formatDate } from '@utils/currency';
 import { parseDate } from '@utils/dateParser';
 import {
@@ -46,6 +50,13 @@ export default function EditTransactionScreen(): React.ReactElement | null {
       navigation.goBack();
     }
   }, [transaction, navigation]);
+
+  // Leaving without saving sends the hands-on guide back to "tap your transaction".
+  useEffect(() => () => useTourStore.getState().notify('edit-closed'), []);
+  const tourWaitsForSave = useTourStore(
+    (state) =>
+      state.active && TOURS[state.tour].steps[state.step]?.waitFor === 'transaction-updated'
+  );
 
   const initialAmount = transaction?.amount ?? 0;
   const initialDate = transaction?.date ?? new Date();
@@ -191,6 +202,7 @@ export default function EditTransactionScreen(): React.ReactElement | null {
         category: selectedCategory,
         date: parsedDate,
       });
+      useTourStore.getState().notify('transaction-updated', transaction.id);
       navigation.goBack();
     } catch {
       Alert.alert('Error', 'Failed to update transaction');
@@ -452,13 +464,19 @@ export default function EditTransactionScreen(): React.ReactElement | null {
           </TouchableOpacity>
         </Modal>
 
+        <TourHint where="edit" />
         <View style={styles.saveRow}>
           <TouchableOpacity
-            style={[styles.saveButton, isSaving && styles.saveButtonDisabled]}
+            style={[
+              styles.saveButton,
+              isSaving && styles.saveButtonDisabled,
+              tourWaitsForSave && tourRing.ring,
+            ]}
             onPressIn={handleSave}
             onPress={handleSave}
             disabled={isSaving}
             activeOpacity={0.8}
+            testID="edit-save"
           >
             <Text style={styles.saveButtonText}>{isSaving ? 'Saving...' : 'Save Changes'}</Text>
           </TouchableOpacity>
