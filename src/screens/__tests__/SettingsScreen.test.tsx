@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import SettingsScreen from '@screens/SettingsScreen';
 import { useAuthStore } from '@store/index';
+import { useTourStore } from '@store/tourStore';
 
 jest.mock('@react-navigation/native', () => {
   const mockNavigate = jest.fn();
@@ -150,5 +151,43 @@ describe('SettingsScreen h1 style', () => {
     fireEvent.press(screen.getByText('Add Transaction'));
 
     expect(mockNavigate).toHaveBeenCalledWith('AddTransaction');
+  });
+});
+
+describe('SettingsScreen – guided tour', () => {
+  beforeEach(() => {
+    useTourStore.setState({ active: false, step: 0, userId: null, everyLogin: false });
+  });
+
+  it('shows the every-login switch off by default', () => {
+    render(<SettingsScreen />);
+
+    expect(screen.getByText('Show tour on every login')).toBeTruthy();
+    expect(screen.getByTestId('tour-every-login-switch').props.value).toBe(false);
+  });
+
+  it('turning the switch on calls setEveryLogin(true)', () => {
+    const setEveryLogin = jest.fn();
+    useTourStore.setState({ setEveryLogin });
+    render(<SettingsScreen />);
+
+    fireEvent(screen.getByTestId('tour-every-login-switch'), 'valueChange', true);
+
+    expect(setEveryLogin).toHaveBeenCalledWith(true);
+  });
+
+  it('reflects a saved every-login setting', () => {
+    useTourStore.setState({ everyLogin: true });
+    render(<SettingsScreen />);
+
+    expect(screen.getByTestId('tour-every-login-switch').props.value).toBe(true);
+  });
+
+  it('Replay tour now starts the tour for the signed-in user', () => {
+    render(<SettingsScreen />);
+
+    fireEvent.press(screen.getByTestId('tour-replay'));
+
+    expect(useTourStore.getState()).toMatchObject({ active: true, step: 0, userId: 'uid-a' });
   });
 });

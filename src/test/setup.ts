@@ -174,3 +174,9 @@ jest.mock('expo-font', () => ({
   loadAsync: jest.fn(() => Promise.resolve()),
   isLoaded: () => true,
 }));
+
+// AsyncStorage has no native module under Jest: use the library's in-memory mock.
+// Test files that need finer control still override it with their own jest.mock.
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock')
+);

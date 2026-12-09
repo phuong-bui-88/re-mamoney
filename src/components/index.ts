@@ -15,3 +15,4 @@ export { default as TabBarLabel } from './TabBarLabel';
 export { default as ScreenBackground } from './ScreenBackground';
 export { default as ScreenHeader } from './ScreenHeader';
 export { default as NetTotalCard } from './NetTotalCard';
+export { default as TourCard } from './TourCard';

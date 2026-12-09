@@ -11,12 +11,15 @@ import LoginScreen from '@screens/LoginScreen';
 import SettingsScreen from '@screens/SettingsScreen';
 import TransactionListScreen from '@screens/TransactionListScreen';
 import TabBarLabel from '@components/TabBarLabel';
+import TourCard from '@components/TourCard';
 import { TAB_BAR_CLEARANCE, TAB_BAR_HEIGHT, TAB_BAR_INSET } from '@theme/index';
 import firebaseService from '@services/firebase';
 import * as deviceUsersService from '@services/deviceUsers';
 import { getDeviceId } from '@utils/device';
 import { installNoPageScroll, useWebKeyboard } from '@utils/useWebKeyboard';
 import { useAuthStore } from '@store/index';
+import { useTourStore } from '@store/tourStore';
+import { shouldShowTour } from '@utils/tour';
 import { useNavigation } from '@react-navigation/native';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
@@ -68,6 +71,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 16,
   },
+  tabsRoot: {
+    flex: 1,
+  },
 });
 
 function AddTransactionHeaderLeft(): React.ReactElement {
@@ -81,80 +87,84 @@ function AddTransactionHeaderLeft(): React.ReactElement {
 
 function HomeTabNavigator() {
   const { keyboardOpen } = useWebKeyboard();
+  const tourActive = useTourStore((state) => state.active);
   return (
-    <Tab.Navigator
-      // Web, keyboard open: the tab bar is hidden, so no clearance is needed.
-      sceneContainerStyle={keyboardOpen ? undefined : styles.sceneClearOfTabBar}
-      screenOptions={{
-        tabBarActiveTintColor: '#00BFA5',
-        tabBarInactiveTintColor: '#999',
-        tabBarStyle: styles.tabBar,
-        // Web: hide the tab bar so the input bar sits directly on the keyboard.
-        ...(keyboardOpen && { tabBarStyle: { display: 'none' } }),
-      }}
-    >
-      <Tab.Screen
-        name="Dashboard"
-        component={HomeScreen}
-        options={{
-          headerShown: false,
-          tabBarLabel: ({ focused, color }) => (
-            <TabBarLabel label="Dashboard" focused={focused} color={color} />
-          ),
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home-outline" size={size} color={color} />
-          ),
+    <View style={styles.tabsRoot}>
+      <Tab.Navigator
+        // Web, keyboard open: the tab bar is hidden, so no clearance is needed.
+        sceneContainerStyle={keyboardOpen ? undefined : styles.sceneClearOfTabBar}
+        screenOptions={{
+          tabBarActiveTintColor: '#00BFA5',
+          tabBarInactiveTintColor: '#999',
+          tabBarStyle: styles.tabBar,
+          // Web: hide the tab bar so the input bar sits directly on the keyboard.
+          ...(keyboardOpen && { tabBarStyle: { display: 'none' } }),
         }}
-      />
-      <Tab.Screen
-        name="Transactions"
-        component={TransactionListScreen}
-        options={{
-          headerShown: false,
-          tabBarLabel: ({ focused, color }) => (
-            <TabBarLabel label="Transactions" focused={focused} color={color} />
-          ),
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="list-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Ask"
-        component={AskScreen}
-        options={{
-          tabBarLabel: ({ focused, color }) => (
-            <TabBarLabel label="Ask AI" focused={focused} color={color} />
-          ),
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="chatbubble-ellipses-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Settings"
-        component={SettingsScreen}
-        options={{
-          headerShown: false,
-          tabBarLabel: ({ focused, color }) => (
-            <TabBarLabel label="Settings" focused={focused} color={color} />
-          ),
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="settings-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="AddTransaction"
-        component={AddTransactionScreen}
-        options={{
-          headerShown: true,
-          title: 'Add Transaction',
-          headerLeft: () => <AddTransactionHeaderLeft />,
-          tabBarButton: () => null,
-        }}
-      />
-    </Tab.Navigator>
+      >
+        <Tab.Screen
+          name="Dashboard"
+          component={HomeScreen}
+          options={{
+            headerShown: false,
+            tabBarLabel: ({ focused, color }) => (
+              <TabBarLabel label="Dashboard" focused={focused} color={color} />
+            ),
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="home-outline" size={size} color={color} />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="Transactions"
+          component={TransactionListScreen}
+          options={{
+            headerShown: false,
+            tabBarLabel: ({ focused, color }) => (
+              <TabBarLabel label="Transactions" focused={focused} color={color} />
+            ),
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="list-outline" size={size} color={color} />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="Ask"
+          component={AskScreen}
+          options={{
+            tabBarLabel: ({ focused, color }) => (
+              <TabBarLabel label="Ask AI" focused={focused} color={color} />
+            ),
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="chatbubble-ellipses-outline" size={size} color={color} />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="Settings"
+          component={SettingsScreen}
+          options={{
+            headerShown: false,
+            tabBarLabel: ({ focused, color }) => (
+              <TabBarLabel label="Settings" focused={focused} color={color} />
+            ),
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="settings-outline" size={size} color={color} />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="AddTransaction"
+          component={AddTransactionScreen}
+          options={{
+            headerShown: true,
+            title: 'Add Transaction',
+            headerLeft: () => <AddTransactionHeaderLeft />,
+            tabBarButton: () => null,
+          }}
+        />
+      </Tab.Navigator>
+      {tourActive && <TourCard />}
+    </View>
   );
 }
 
@@ -178,6 +188,7 @@ export default function App(): React.ReactElement {
       try {
         await firebaseService.initialize();
         console.info('Firebase initialized successfully');
+        useTourStore.getState().loadEveryLogin();
 
         const deviceId = await getDeviceId();
         const accounts = await deviceUsersService.getDeviceUsers(deviceId);
@@ -203,6 +214,13 @@ export default function App(): React.ReactElement {
                 );
                 setSavedAccounts(await deviceUsersService.getDeviceUsers(deviceId));
               })().catch(() => {});
+              // Guided tour: first login of this account on this device, or every login
+              // when the Settings switch is on.
+              shouldShowTour(authUser.id)
+                .then((show) => {
+                  if (show) useTourStore.getState().start(authUser.id);
+                })
+                .catch(() => {});
             }
           } else {
             savedDeviceUserId.current = null;

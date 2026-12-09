@@ -1,11 +1,12 @@
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useNavigation } from '@react-navigation/native';
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Switch } from 'react-native';
 import ScreenBackground from '@components/ScreenBackground';
 import ScreenHeader from '@components/ScreenHeader';
 import { cardStyles } from '@styles/index';
 import { useAuthStore } from '@store/index';
+import { useTourStore } from '@store/tourStore';
 import { C } from '@theme/index';
 
 const styles = StyleSheet.create({
@@ -69,6 +70,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingVertical: 12,
+  },
+  itemCentered: {
+    alignItems: 'center',
   },
   label: {
     color: C.textDark,
@@ -161,6 +165,11 @@ function SectionTitle({ icon, title }: { icon: IconName; title: string }): React
 export default function SettingsScreen(): React.ReactElement {
   const { user, selectedUser, savedAccounts, signOut, switchToAccount } = useAuthStore();
   const navigation = useNavigation();
+  const { everyLogin, setEveryLogin, start: startTour } = useTourStore();
+
+  const handleReplayTour = () => {
+    if (user) startTour(user.id);
+  };
 
   const handleAddTransaction = () => {
     navigation.navigate('AddTransaction' as never);
@@ -207,6 +216,29 @@ export default function SettingsScreen(): React.ReactElement {
               <Ionicons name="add" size={24} color={C.primary} />
             </View>
             <Text style={styles.quickActionLabel}>Add Transaction</Text>
+            <Ionicons name="chevron-forward" size={18} color={C.textLight} />
+          </TouchableOpacity>
+        </View>
+
+        <View style={[cardStyles.card, styles.section]}>
+          <SectionTitle icon="compass" title="Guided tour" />
+          <View style={[styles.item, styles.itemCentered]}>
+            <Text style={styles.label}>Show tour on every login</Text>
+            <Switch
+              value={everyLogin}
+              onValueChange={setEveryLogin}
+              trackColor={{ false: C.grayBorder, true: C.primary }}
+              thumbColor={C.white}
+              testID="tour-every-login-switch"
+            />
+          </View>
+          <TouchableOpacity
+            style={[styles.item, styles.itemCentered, styles.lastItem]}
+            onPress={handleReplayTour}
+            activeOpacity={0.7}
+            testID="tour-replay"
+          >
+            <Text style={styles.label}>Replay tour now</Text>
             <Ionicons name="chevron-forward" size={18} color={C.textLight} />
           </TouchableOpacity>
         </View>

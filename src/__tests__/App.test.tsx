@@ -6,6 +6,8 @@ import App from '@/App';
 import { useAuthStore } from '@store/index';
 import firebaseService from '@services/firebase';
 import * as deviceUsersService from '@services/deviceUsers';
+import { useTourStore } from '@store/tourStore';
+import { shouldShowTour } from '@utils/tour';
 
 jest.mock('@react-navigation/native', () => {
   const React = require('react');
@@ -108,6 +110,20 @@ jest.mock('@services/deviceUsers', () => ({
   saveDeviceUser: jest.fn(() => Promise.resolve()),
 }));
 
+jest.mock('@components/TourCard', () => {
+  const React = require('react');
+  const { Text } = require('react-native');
+  return () => React.createElement(Text, { testID: 'tour-card' }, 'Tour');
+});
+
+jest.mock('@utils/tour', () => ({
+  shouldShowTour: jest.fn(() => Promise.resolve(false)),
+  getTourEveryLogin: jest.fn(() => Promise.resolve(false)),
+  setTourEveryLogin: jest.fn(() => Promise.resolve()),
+  markTourSeen: jest.fn(() => Promise.resolve()),
+  TOUR_STEPS: [],
+}));
+
 jest.mock('@utils/device', () => ({
   getDeviceId: jest.fn(() => Promise.resolve('device-1')),
 }));
@@ -116,6 +132,7 @@ describe('App (native-stack migration)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     useAuthStore.setState({ user: null, selectedUser: null, savedAccounts: [] });
+    useTourStore.setState({ active: false, step: 0, userId: null, everyLogin: false });
     (firebaseService.initialize as jest.Mock).mockResolvedValue(undefined);
     (firebaseService.onAuthStateChanged as jest.Mock).mockImplementation((cb) => {
       cb(null);
@@ -212,5 +229,42 @@ describe('App (native-stack migration)', () => {
       String(args[0]).includes('InteractionManager')
     );
     expect(interactionErrors).toHaveLength(0);
+  });
+
+  describe('guided tour on login', () => {
+    const loginAs = (user: { id: string; email: string }) =>
+      (firebaseService.onAuthStateChanged as jest.Mock).mockImplementation((cb) => {
+        cb(user);
+        return jest.fn();
+      });
+
+    it('starts the tour on an account first login', async () => {
+      (shouldShowTour as jest.Mock).mockResolvedValueOnce(true);
+      loginAs({ id: 'u1', email: 'test@test.com' });
+      render(<App />);
+
+      await waitFor(() => expect(screen.getByTestId('tour-card')).toBeTruthy());
+      expect(shouldShowTour).toHaveBeenCalledWith('u1');
+      expect(useTourStore.getState()).toMatchObject({ active: true, userId: 'u1' });
+    });
+
+    it('does not start the tour when the account has already seen it', async () => {
+      (shouldShowTour as jest.Mock).mockResolvedValueOnce(false);
+      loginAs({ id: 'u1', email: 'test@test.com' });
+      render(<App />);
+
+      await waitFor(() => expect(shouldShowTour).toHaveBeenCalledWith('u1'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(screen.queryByTestId('tour-card')).toBeNull();
+      expect(useTourStore.getState().active).toBe(false);
+    });
+
+    it('does not check the tour while signed out', async () => {
+      render(<App />);
+
+      await waitFor(() => expect(screen.getByTestId('login-screen')).toBeTruthy());
+      expect(shouldShowTour).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('tour-card')).toBeNull();
+    });
   });
 });

@@ -25,5 +25,7 @@ export const C = {
   incomeLight: '#E8F5E9',
   chartLabel: '#666',
   overlay: 'rgba(0,0,0,0.4)',
+  tourBg: '#111',
+  tourText: '#ccc',
   transparent: 'transparent',
 };
