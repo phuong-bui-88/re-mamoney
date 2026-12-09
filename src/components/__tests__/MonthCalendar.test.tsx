@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen, fireEvent, within } from '@testing-library/react-native';
+import { render, screen, fireEvent, within, act } from '@testing-library/react-native';
+import { Gesture } from 'react-native-gesture-handler';
 import MonthCalendar from '@components/MonthCalendar';
 import { StyleSheet } from 'react-native';
 import type { Transaction } from '@/types';
@@ -327,6 +328,174 @@ describe('MonthCalendar', () => {
       expect(bg('day-pill-10')).toBe(C.expenseLight);
       expect(bg('day-pill-11')).toBe(C.incomeLight);
       expect(bg('day-pill-12')).toBeUndefined();
+    });
+  });
+
+  describe('swipe to change month', () => {
+    type SwipeEnd = (event: { translationX: number; velocityX: number }, success: boolean) => void;
+    const swipe = (translationX: number, velocityX = 0, success = true): void => {
+      const handlers = (Gesture.Pan as jest.Mock).mock.results.at(-1)?.value.handlers as {
+        onEnd: SwipeEnd;
+      };
+      act(() => {
+        handlers.onEnd({ translationX, velocityX }, success);
+      });
+    };
+    const renderCalendar = (month = 6): { onMonthChange: jest.Mock; onYearChange: jest.Mock } => {
+      const onMonthChange = jest.fn();
+      const onYearChange = jest.fn();
+      render(
+        <MonthCalendar
+          {...defaultProps}
+          month={month}
+          onMonthChange={onMonthChange}
+          onYearChange={onYearChange}
+        />
+      );
+      return { onMonthChange, onYearChange };
+    };
+
+    it('wraps the day grid in a swipe area', () => {
+      renderCalendar();
+
+      expect(screen.getByTestId('calendar-swipe-area')).toBeTruthy();
+    });
+
+    it('dragging right goes to the previous month', () => {
+      const { onMonthChange, onYearChange } = renderCalendar(6);
+
+      swipe(80);
+
+      expect(onMonthChange).toHaveBeenCalledWith(5);
+      expect(onYearChange).not.toHaveBeenCalled();
+    });
+
+    it('dragging left goes to the next month', () => {
+      const { onMonthChange } = renderCalendar(6);
+
+      swipe(-80);
+
+      expect(onMonthChange).toHaveBeenCalledWith(7);
+    });
+
+    it('a short drag does not change the month', () => {
+      const { onMonthChange } = renderCalendar(6);
+
+      swipe(-20);
+      swipe(20);
+
+      expect(onMonthChange).not.toHaveBeenCalled();
+    });
+
+    it('a fast short flick still changes the month', () => {
+      const { onMonthChange } = renderCalendar(6);
+
+      swipe(20, 900);
+
+      expect(onMonthChange).toHaveBeenCalledWith(5);
+    });
+
+    it('a flick against the drag direction does not change the month', () => {
+      const { onMonthChange } = renderCalendar(6);
+
+      swipe(-30, 900);
+
+      expect(onMonthChange).not.toHaveBeenCalled();
+    });
+
+    it('dragging right in January goes to December of the previous year', () => {
+      const { onMonthChange, onYearChange } = renderCalendar(0);
+
+      swipe(80);
+
+      expect(onYearChange).toHaveBeenCalledWith(2025);
+      expect(onMonthChange).toHaveBeenCalledWith(11);
+    });
+
+    it('dragging left in December goes to January of the next year', () => {
+      const { onMonthChange, onYearChange } = renderCalendar(11);
+
+      swipe(-80);
+
+      expect(onYearChange).toHaveBeenCalledWith(2027);
+      expect(onMonthChange).toHaveBeenCalledWith(0);
+    });
+
+    it('a swipe that starts on a day does not also open that day', () => {
+      const onDayPress = jest.fn();
+      render(<MonthCalendar {...defaultProps} onDayPress={onDayPress} />);
+      const handlers = (Gesture.Pan as jest.Mock).mock.results.at(-1)?.value.handlers as {
+        onBegin: () => void;
+        onStart: () => void;
+      };
+
+      act(() => {
+        handlers.onBegin();
+        handlers.onStart();
+      });
+      fireEvent.press(screen.getByTestId('day-14'));
+
+      expect(onDayPress).not.toHaveBeenCalled();
+    });
+
+    it('a plain tap after a swipe still opens the day', () => {
+      const onDayPress = jest.fn();
+      render(<MonthCalendar {...defaultProps} onDayPress={onDayPress} />);
+      const handlers = (Gesture.Pan as jest.Mock).mock.results.at(-1)?.value.handlers as {
+        onBegin: () => void;
+        onStart: () => void;
+      };
+
+      act(() => {
+        handlers.onBegin();
+        handlers.onStart();
+      });
+      fireEvent.press(screen.getByTestId('day-14'));
+      act(() => {
+        handlers.onBegin();
+      });
+      fireEvent.press(screen.getByTestId('day-14'));
+
+      expect(onDayPress).toHaveBeenCalledTimes(1);
+      expect(onDayPress).toHaveBeenCalledWith(14);
+    });
+
+    it('a day can be opened again once the swipe has finished, even without a new touch', () => {
+      const onDayPress = jest.fn();
+      render(<MonthCalendar {...defaultProps} onDayPress={onDayPress} />);
+      const handlers = (Gesture.Pan as jest.Mock).mock.results.at(-1)?.value.handlers as {
+        onBegin: () => void;
+        onStart: () => void;
+        onFinalize: () => void;
+      };
+
+      act(() => {
+        handlers.onBegin();
+        handlers.onStart();
+        handlers.onFinalize();
+        jest.runOnlyPendingTimers();
+      });
+      fireEvent.press(screen.getByTestId('day-14'));
+
+      expect(onDayPress).toHaveBeenCalledWith(14);
+    });
+
+    it('a cancelled gesture does not change the month', () => {
+      const { onMonthChange } = renderCalendar(6);
+
+      swipe(-80, 0, false);
+
+      expect(onMonthChange).not.toHaveBeenCalled();
+    });
+
+    it('only claims horizontal drags, so vertical page scroll keeps working', () => {
+      renderCalendar();
+
+      const gesture = (Gesture.Pan as jest.Mock).mock.results.at(-1)?.value;
+      expect(gesture.handlers.onEnd).toBeDefined();
+      expect(gesture.config).toEqual(
+        expect.objectContaining({ activeOffsetX: [-15, 15], failOffsetY: [-12, 12] })
+      );
     });
   });
 });

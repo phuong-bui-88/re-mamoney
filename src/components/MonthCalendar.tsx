@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal, ScrollView } from 'react-native';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import type { Transaction } from '@/types';
 import { formatCompactNet } from '@utils/currency';
 import { C } from '@theme/index';
@@ -21,6 +22,13 @@ const MONTHS_SHORT = [
   'Dec',
 ];
 const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+// The drag only takes over once it moves this far sideways, so day taps still work.
+const SWIPE_ACTIVATION_X = 15;
+// A drag that moves this far vertically first is left to the page's vertical scroll.
+const SWIPE_FAIL_Y = 12;
+// How far a drag must travel, or how fast a flick must be, to change month.
+const SWIPE_DISTANCE = 50;
+const SWIPE_VELOCITY = 500;
 
 interface MonthCalendarProps {
   month: number;
@@ -105,6 +113,47 @@ export default function MonthCalendar({
     }
   };
 
+  // Set while the current touch is a swipe, so releasing it over a day doesn't open that day.
+  const swipingRef = useRef(false);
+
+  // Drag right → previous month, drag left → next month (like iOS Calendar).
+  const swipeGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .runOnJS(true)
+        .onBegin(() => {
+          swipingRef.current = false;
+        })
+        .onStart(() => {
+          swipingRef.current = true;
+        })
+        .onFinalize(() => {
+          // Clear after this release's tap events have run, so later taps open days again.
+          setTimeout(() => {
+            swipingRef.current = false;
+          }, 0);
+        })
+        .activeOffsetX([-SWIPE_ACTIVATION_X, SWIPE_ACTIVATION_X])
+        .failOffsetY([-SWIPE_FAIL_Y, SWIPE_FAIL_Y])
+        .onEnd((event, success) => {
+          if (!success) return;
+          const { translationX, velocityX } = event;
+          if (
+            translationX < 0 &&
+            (translationX <= -SWIPE_DISTANCE || velocityX <= -SWIPE_VELOCITY)
+          ) {
+            goNext();
+          } else if (
+            translationX > 0 &&
+            (translationX >= SWIPE_DISTANCE || velocityX >= SWIPE_VELOCITY)
+          ) {
+            goPrev();
+          }
+        }),
+    // goPrev/goNext only read month, year and the two change callbacks.
+    [month, year, onMonthChange, onYearChange]
+  );
+
   return (
     <View style={[cardStyles.card, styles.container]}>
       <View style={styles.headerRow}>
@@ -141,81 +190,90 @@ export default function MonthCalendar({
       </View>
       <View style={styles.headerDivider} />
 
-      <View style={styles.weekdayRow}>
-        {WEEKDAYS.map((w) => (
-          <Text key={w} style={styles.weekdayText}>
-            {w}
-          </Text>
-        ))}
-      </View>
+      <GestureDetector gesture={swipeGesture} touchAction="pan-y" userSelect="none">
+        <View testID="calendar-swipe-area">
+          <View style={styles.weekdayRow}>
+            {WEEKDAYS.map((w) => (
+              <Text key={w} style={styles.weekdayText}>
+                {w}
+              </Text>
+            ))}
+          </View>
 
-      {rows.map((row, rowIndex) => (
-        <View key={`week-${rowIndex}`} style={styles.weekRow}>
-          {row.map((day, colIndex) => {
-            if (day === null) {
-              return <View key={`blank-${rowIndex}-${colIndex}`} style={styles.cell} />;
-            }
-            const isSelected = day === selectedDay;
-            const isToday = day === todayDay;
-            const net = dailyNet.get(day);
-            return (
-              <View key={day} style={styles.cell}>
-                <TouchableOpacity
-                  style={styles.dayButton}
-                  activeOpacity={0.7}
-                  onPress={() => onDayPress(isSelected ? null : day)}
-                  testID={`day-${day}`}
-                >
-                  <View
-                    style={[
-                      styles.dayPill,
-                      net !== undefined && net < 0 && styles.expensePill,
-                      net !== undefined && net > 0 && styles.incomePill,
-                      net === 0 && styles.neutralPill,
-                    ]}
-                    testID={`day-pill-${day}`}
-                  >
-                    <View
-                      style={[
-                        styles.dayNumberWrap,
-                        isToday && styles.todayWrap,
-                        isSelected && styles.selectedWrap,
-                      ]}
-                      testID={isToday ? 'today-circle' : isSelected ? 'selected-circle' : undefined}
+          {rows.map((row, rowIndex) => (
+            <View key={`week-${rowIndex}`} style={styles.weekRow}>
+              {row.map((day, colIndex) => {
+                if (day === null) {
+                  return <View key={`blank-${rowIndex}-${colIndex}`} style={styles.cell} />;
+                }
+                const isSelected = day === selectedDay;
+                const isToday = day === todayDay;
+                const net = dailyNet.get(day);
+                return (
+                  <View key={day} style={styles.cell}>
+                    <TouchableOpacity
+                      style={styles.dayButton}
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        if (swipingRef.current) return;
+                        onDayPress(isSelected ? null : day);
+                      }}
+                      testID={`day-${day}`}
                     >
-                      <Text
+                      <View
                         style={[
-                          styles.dayText,
-                          isToday && styles.todayText,
-                          isSelected && styles.selectedText,
+                          styles.dayPill,
+                          net !== undefined && net < 0 && styles.expensePill,
+                          net !== undefined && net > 0 && styles.incomePill,
+                          net === 0 && styles.neutralPill,
                         ]}
+                        testID={`day-pill-${day}`}
                       >
-                        {day}
-                      </Text>
-                    </View>
-                    {net !== undefined && (
-                      <Text
-                        style={[
-                          styles.amountText,
-                          net > 0 && styles.incomeText,
-                          net < 0 && styles.expenseText,
-                        ]}
-                      >
-                        {formatCompactNet(net)}
-                      </Text>
-                    )}
+                        <View
+                          style={[
+                            styles.dayNumberWrap,
+                            isToday && styles.todayWrap,
+                            isSelected && styles.selectedWrap,
+                          ]}
+                          testID={
+                            isToday ? 'today-circle' : isSelected ? 'selected-circle' : undefined
+                          }
+                        >
+                          <Text
+                            style={[
+                              styles.dayText,
+                              isToday && styles.todayText,
+                              isSelected && styles.selectedText,
+                            ]}
+                          >
+                            {day}
+                          </Text>
+                        </View>
+                        {net !== undefined && (
+                          <Text
+                            style={[
+                              styles.amountText,
+                              net > 0 && styles.incomeText,
+                              net < 0 && styles.expenseText,
+                            ]}
+                          >
+                            {formatCompactNet(net)}
+                          </Text>
+                        )}
+                      </View>
+                      {matchingDays.includes(day) && (
+                        <View style={styles.matchingDotWrap}>
+                          <View style={styles.matchingDot} testID="matching-dot" />
+                        </View>
+                      )}
+                    </TouchableOpacity>
                   </View>
-                  {matchingDays.includes(day) && (
-                    <View style={styles.matchingDotWrap}>
-                      <View style={styles.matchingDot} testID="matching-dot" />
-                    </View>
-                  )}
-                </TouchableOpacity>
-              </View>
-            );
-          })}
+                );
+              })}
+            </View>
+          ))}
         </View>
-      ))}
+      </GestureDetector>
 
       <Modal visible={pickerOpen} transparent animationType="fade">
         <TouchableOpacity

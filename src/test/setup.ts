@@ -39,11 +39,16 @@ jest.mock('react-native-gesture-handler', () => ({
   Gesture: {
     Pan: jest.fn(() => {
       const handlers: Record<string, unknown> = {};
-      const gesture: Record<string, unknown> = { handlers };
+      // Builder settings (e.g. activeOffsetX) are kept in `config` so tests can check them.
+      const config: Record<string, unknown> = {};
+      const gesture: Record<string, unknown> = { handlers, config };
       ['runOnJS', 'activeOffsetX', 'failOffsetY'].forEach((name) => {
-        gesture[name] = () => gesture;
+        gesture[name] = (value: unknown) => {
+          config[name] = value;
+          return gesture;
+        };
       });
-      ['onStart', 'onUpdate', 'onEnd'].forEach((name) => {
+      ['onBegin', 'onStart', 'onUpdate', 'onEnd', 'onFinalize'].forEach((name) => {
         gesture[name] = (callback: unknown) => {
           handlers[name] = callback;
           return gesture;
