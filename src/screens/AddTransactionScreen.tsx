@@ -27,10 +27,13 @@ import {
   CATEGORY_LABELS,
   CATEGORY_COLORS,
   FALLBACK_COLORS,
+  INCOME_CATEGORIES,
 } from '@utils/categories';
+import type { TransactionType } from '@/types';
 import { C } from '@theme/colors';
 import { transItemStyles } from '@styles/index';
 import { useWebKeyboard } from '@utils/useWebKeyboard';
+import { keepInputFocusProps } from '@utils/keepInputFocus';
 import { getCardWindow, findMatchingLineIndices, RawLinesWindow } from '@utils/rawLinesWindow';
 
 interface FeedItem {
@@ -45,6 +48,18 @@ interface FeedItem {
   errorMessage?: string;
 }
 
+/** Force the user-chosen type onto a parsed transaction; income needs an income category. */
+export function applyType<T extends { type: TransactionType; category: string }>(
+  tx: T,
+  txType: TransactionType
+): T {
+  const category =
+    txType === 'income' && !(INCOME_CATEGORIES as readonly string[]).includes(tx.category)
+      ? 'other'
+      : tx.category;
+  return { ...tx, type: txType, category };
+}
+
 interface FeedSegment {
   kind: 'single' | 'group';
   items: FeedItem[];
@@ -56,6 +71,8 @@ export default function AddTransactionScreen(): React.ReactElement {
   const [inputText, setInputText] = useState('');
   const [feed, setFeed] = useState<FeedItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [txType, setTxType] = useState<TransactionType>('expense');
+  const isIncome = txType === 'income';
   const [inputHeight, setInputHeight] = useState(INPUT_MIN_HEIGHT);
   const scrollRef = useRef<ScrollView>(null);
   const inputRef = useRef<TextInput>(null);
@@ -212,25 +229,35 @@ export default function AddTransactionScreen(): React.ReactElement {
       }> = [];
 
       if (localTx.length > 0) {
-        txsToSave = localTx.map((tx) => ({
-          type: tx.type,
-          amount: tx.amount,
-          category: tx.category,
-          description: tx.description,
-          date: parseDate(tx.date) || new Date(),
-          userText: text,
-        }));
+        txsToSave = localTx.map((tx) =>
+          applyType(
+            {
+              type: tx.type,
+              amount: tx.amount,
+              category: tx.category,
+              description: tx.description,
+              date: parseDate(tx.date) || new Date(),
+              userText: text,
+            },
+            txType
+          )
+        );
       } else {
         const result = await parseTransactionMessage(text, []);
         if (result.transactions.length > 0) {
-          txsToSave = result.transactions.map((tx) => ({
-            type: tx.type,
-            amount: tx.amount,
-            category: tx.category,
-            description: tx.description,
-            date: parseDate(tx.date) || new Date(),
-            userText: text,
-          }));
+          txsToSave = result.transactions.map((tx) =>
+            applyType(
+              {
+                type: tx.type,
+                amount: tx.amount,
+                category: tx.category,
+                description: tx.description,
+                date: parseDate(tx.date) || new Date(),
+                userText: text,
+              },
+              txType
+            )
+          );
         } else {
           const errItem: FeedItem = {
             id: (++feedIdCounter.current).toString(),
@@ -432,25 +459,48 @@ export default function AddTransactionScreen(): React.ReactElement {
         </ScrollView>
 
         <View style={[styles.inputContainer, keyboardOpen && styles.inputContainerKeyboard]}>
-          <View style={styles.todayRow}>
-            <Text style={[styles.todayText, todaySpent > 0 ? styles.todayRed : styles.todayGreen]}>
+          <View testID="today-row" style={styles.todayRow}>
+            <Text
+              numberOfLines={1}
+              style={[styles.todayText, todaySpent > 0 ? styles.todayRed : styles.todayGreen]}
+            >
               Spent today: {formatCurrency(todaySpent)}
             </Text>
-            {!inputText.trim() && !isLoading && (
-              <TouchableOpacity
-                onPress={handlePaste}
-                style={styles.pasteButton}
-                accessibilityLabel="Paste from clipboard"
-              >
-                <Ionicons name="clipboard-outline" size={18} color={C.textLight} />
-              </TouchableOpacity>
-            )}
+            <View style={styles.todayActions}>
+              {/* Keeps the input focused (and the phone keyboard open) when the type is flipped. */}
+              <View testID="tx-type-toggle-wrap" {...keepInputFocusProps}>
+                <TouchableOpacity
+                  testID="tx-type-toggle"
+                  onPress={() => setTxType((t) => (t === 'expense' ? 'income' : 'expense'))}
+                  disabled={isLoading}
+                  style={styles.pasteButton}
+                  accessibilityRole="button"
+                  accessibilityLabel={isIncome ? 'Income' : 'Expense'}
+                  accessibilityHint={isIncome ? 'Switch to Expense' : 'Switch to Income'}
+                >
+                  <Ionicons
+                    name={isIncome ? 'arrow-up-outline' : 'arrow-down-outline'}
+                    size={18}
+                    color={isIncome ? C.income : C.expense}
+                  />
+                </TouchableOpacity>
+              </View>
+              {!inputText.trim() && !isLoading && (
+                <TouchableOpacity
+                  onPress={handlePaste}
+                  style={styles.pasteButton}
+                  accessibilityLabel="Paste from clipboard"
+                >
+                  <Ionicons name="clipboard-outline" size={18} color={C.textLight} />
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
           <View style={styles.inputRow}>
             <TextInput
               ref={inputRef}
               style={[styles.input, { height: inputHeight }]}
-              placeholder="What did you spend?"
+              placeholder={isIncome ? 'What did you earn?' : 'What did you spend?'}
               placeholderTextColor={C.textLight}
               value={inputText}
               onChangeText={(t) => {
@@ -594,6 +644,12 @@ export const styles = StyleSheet.create({
     color: C.white,
     fontWeight: 'bold',
   },
+  todayActions: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 6,
+    marginLeft: 8,
+  },
   todayGreen: {
     color: C.green,
   },
@@ -610,6 +666,7 @@ export const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   todayText: {
+    flexShrink: 1,
     fontSize: 13,
     fontWeight: 'bold',
   },

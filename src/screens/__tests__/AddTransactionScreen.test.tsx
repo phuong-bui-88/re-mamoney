@@ -1,6 +1,7 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react-native';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react-native';
 import AddTransactionScreen, {
+  applyType,
   INPUT_MIN_HEIGHT,
   INPUT_MAX_HEIGHT,
 } from '@screens/AddTransactionScreen';
@@ -51,6 +52,7 @@ jest.mock('@utils/categories', () => ({
   CATEGORY_LABELS: { food: 'Food' },
   CATEGORY_COLORS: { food: '#000' },
   FALLBACK_COLORS: ['#ccc'],
+  INCOME_CATEGORIES: ['salary', 'bonus', 'freelance', 'investment', 'other'],
 }));
 
 beforeEach(() => {
@@ -1508,5 +1510,171 @@ describe('AddTransactionScreen - input size', () => {
     fireEvent.changeText(input, 'Coffee 30k');
     grow(input, 10);
     expect(heightOf(screen.getByPlaceholderText('What did you spend?'))).toBe(INPUT_MIN_HEIGHT);
+  });
+});
+
+describe('AddTransactionScreen - expense / income toggle', () => {
+  const sendText = async (text: string): Promise<void> => {
+    const input = screen.getByPlaceholderText(/What did you (spend|earn)\?/);
+    await act(async () => {
+      fireEvent.changeText(input, text);
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByText('Send'));
+    });
+    await waitFor(() => expect(firebaseService.addTransaction).toHaveBeenCalled());
+  };
+
+  const aiReturns = (category: string, type: 'income' | 'expense'): void => {
+    (parseTransactionMessage as jest.Mock).mockResolvedValue({
+      transactions: [{ type, amount: 5000000, category, description: 'Pay', date: '2026-01-01' }],
+      followUpQuestion: null,
+    });
+  };
+
+  it('defaults_to_expense_with_spend_placeholder', () => {
+    render(<AddTransactionScreen />);
+    const toggle = screen.getByTestId('tx-type-toggle');
+    expect(toggle.props.accessibilityLabel).toBe('Expense');
+    expect(screen.getByPlaceholderText('What did you spend?')).toBeTruthy();
+  });
+
+  it('saves_expense_by_default', async () => {
+    render(<AddTransactionScreen />);
+    await sendText('Coffee 30k');
+    expect(firebaseService.addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'expense', category: 'food', amount: 30000 })
+    );
+  });
+
+  it('tapping_toggle_flips_to_income', () => {
+    render(<AddTransactionScreen />);
+    fireEvent.press(screen.getByTestId('tx-type-toggle'));
+    expect(screen.getByTestId('tx-type-toggle').props.accessibilityLabel).toBe('Income');
+    expect(screen.getByPlaceholderText('What did you earn?')).toBeTruthy();
+  });
+
+  it('tapping_toggle_again_flips_back_to_expense', () => {
+    render(<AddTransactionScreen />);
+    fireEvent.press(screen.getByTestId('tx-type-toggle'));
+    fireEvent.press(screen.getByTestId('tx-type-toggle'));
+    expect(screen.getByTestId('tx-type-toggle').props.accessibilityLabel).toBe('Expense');
+    expect(screen.getByPlaceholderText('What did you spend?')).toBeTruthy();
+  });
+
+  it('income_overrides_local_parse_and_maps_category_to_other', async () => {
+    render(<AddTransactionScreen />);
+    fireEvent.press(screen.getByTestId('tx-type-toggle'));
+    await sendText('Salary 10tr');
+    expect(firebaseService.addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'income', category: 'other', amount: 10000000 })
+    );
+  });
+
+  it('income_overrides_ai_parsed_expense', async () => {
+    aiReturns('food', 'expense');
+    render(<AddTransactionScreen />);
+    fireEvent.press(screen.getByTestId('tx-type-toggle'));
+    await sendText('got paid by client');
+    expect(firebaseService.addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'income', category: 'other' })
+    );
+  });
+
+  it('income_keeps_valid_income_category', async () => {
+    aiReturns('salary', 'income');
+    render(<AddTransactionScreen />);
+    fireEvent.press(screen.getByTestId('tx-type-toggle'));
+    await sendText('monthly salary arrived');
+    expect(firebaseService.addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'income', category: 'salary' })
+    );
+  });
+
+  it('expense_overrides_ai_parsed_income', async () => {
+    aiReturns('salary', 'income');
+    render(<AddTransactionScreen />);
+    await sendText('monthly salary arrived');
+    expect(firebaseService.addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'expense', category: 'salary' })
+    );
+  });
+
+  it('keeps_income_selected_after_send', async () => {
+    render(<AddTransactionScreen />);
+    fireEvent.press(screen.getByTestId('tx-type-toggle'));
+    await sendText('Salary 10tr');
+    await waitFor(() => expect(useTransactionStore.getState().isLoading).toBe(false));
+    expect(screen.getByPlaceholderText('What did you earn?')).toBeTruthy();
+  });
+
+  it('toggle_is_single_button_in_spent_today_row', () => {
+    render(<AddTransactionScreen />);
+    const row = screen.getByTestId('today-row');
+    expect(within(row).getAllByTestId('tx-type-toggle')).toHaveLength(1);
+    expect(within(row).getByText(/Spent today/)).toBeTruthy();
+    expect(screen.getAllByLabelText(/^(Expense|Income)$/)).toHaveLength(1);
+    expect(screen.queryByText('Income')).toBeNull();
+    expect(screen.queryByText('Expense')).toBeNull();
+  });
+
+  it('toggle_has_no_background_and_matches_paste_style', () => {
+    render(<AddTransactionScreen />);
+    const toggleStyle = StyleSheet.flatten(screen.getByTestId('tx-type-toggle').props.style);
+    const pasteStyle = StyleSheet.flatten(
+      screen.getByLabelText('Paste from clipboard').props.style
+    );
+    expect(toggleStyle.backgroundColor).toBeUndefined();
+    expect(toggleStyle.padding).toBe(pasteStyle.padding);
+  });
+
+  it('toggle_wrapper_keeps_input_focus_on_mousedown', () => {
+    render(<AddTransactionScreen />);
+    const wrap = screen.getByTestId('tx-type-toggle-wrap');
+    expect(within(wrap).getByTestId('tx-type-toggle')).toBeTruthy();
+    const preventDefault = jest.fn();
+    wrap.props.onMouseDown({ preventDefault });
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+  });
+
+  it('toggle_still_flips_after_typing', async () => {
+    render(<AddTransactionScreen />);
+    const input = screen.getByPlaceholderText('What did you spend?');
+    await act(async () => {
+      fireEvent.changeText(input, 'Salary 10tr');
+    });
+    fireEvent.press(screen.getByTestId('tx-type-toggle'));
+    expect(screen.getByTestId('tx-type-toggle').props.accessibilityLabel).toBe('Income');
+    const after = screen.getByPlaceholderText('What did you earn?');
+    expect(after.props.value).toBe('Salary 10tr');
+  });
+
+  it('toggle_disabled_while_loading', async () => {
+    let resolveSave: () => void = () => {};
+    (firebaseService.addTransaction as jest.Mock).mockReturnValue(
+      new Promise<void>((r) => {
+        resolveSave = r;
+      })
+    );
+    render(<AddTransactionScreen />);
+    await act(async () => {
+      fireEvent.changeText(screen.getByPlaceholderText('What did you spend?'), 'Coffee 30k');
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByText('Send'));
+    });
+    await waitFor(() => expect(screen.getByText('Saving...')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('tx-type-toggle'));
+    expect(screen.getByTestId('tx-type-toggle').props.accessibilityLabel).toBe('Expense');
+    await act(async () => {
+      resolveSave();
+    });
+  });
+
+  it('applyType_is_pure_and_maps_categories', () => {
+    const tx = { type: 'expense' as const, category: 'food', amount: 1 };
+    expect(applyType(tx, 'income')).toEqual({ type: 'income', category: 'other', amount: 1 });
+    expect(applyType(tx, 'expense')).toEqual(tx);
+    expect(tx.type).toBe('expense');
   });
 });
