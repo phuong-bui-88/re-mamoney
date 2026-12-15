@@ -58,17 +58,32 @@ export function useWebKeyboard(): WebKeyboardState {
   return state;
 }
 
+// Input types that open the on-screen keyboard. Others (checkbox — react-native-web's Switch —
+// radio, button, range, ...) must get their tap untouched, or the first tap only focuses them.
+const TEXT_INPUT_TYPES = new Set([
+  '',
+  'text',
+  'search',
+  'email',
+  'url',
+  'tel',
+  'password',
+  'number',
+]);
+
 const isTextField = (el: EventTarget | null): el is HTMLElement => {
   if (!el || typeof (el as HTMLElement).tagName !== 'string') return false;
   const field = el as HTMLInputElement;
-  const tag = field.tagName;
-  return (tag === 'TEXTAREA' || tag === 'INPUT') && !field.readOnly && !field.disabled;
+  if (field.readOnly || field.disabled) return false;
+  if (field.tagName === 'TEXTAREA') return true;
+  return field.tagName === 'INPUT' && TEXT_INPUT_TYPES.has((field.type ?? '').toLowerCase());
 };
 
 /**
  * Stops mobile Safari from scrolling the page when a text field is tapped, so the header does
  * not slide up and back while the keyboard opens:
- * - a tap on an unfocused text field focuses it with preventScroll instead of the default focus;
+ * - a tap on an unfocused text field (textarea or text-like input, never a checkbox/switch)
+ *   focuses it with preventScroll instead of the default focus;
  * - any page scroll is reset, since the app scrolls inside its own ScrollViews, never the page.
  * Returns a cleanup function. No-op on native.
  */

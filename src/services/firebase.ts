@@ -1,7 +1,7 @@
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/auth';
 import 'firebase/compat/firestore';
-import { ChatMessage, Transaction, TransactionFilter, User } from '@/types';
+import { ChatMessage, RecurringRule, Transaction, TransactionFilter, User } from '@/types';
 
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
@@ -28,6 +28,17 @@ function toDate(timestamp: unknown): Date {
     return (timestamp as any).toDate();
   }
   return new Date(timestamp as any);
+}
+
+function toRecurringRule(docSnapshot: firebase.firestore.QueryDocumentSnapshot): RecurringRule {
+  const data = docSnapshot.data();
+  return {
+    id: docSnapshot.id,
+    ...data,
+    anchorDate: toDate(data.anchorDate),
+    lastDate: data.lastDate ? toDate(data.lastDate) : null,
+    createdAt: toDate(data.createdAt),
+  } as RecurringRule;
 }
 
 class FirebaseService {
@@ -214,6 +225,121 @@ class FirebaseService {
       });
       callback(transactions);
     });
+  }
+
+  /** Writes a transaction under a chosen id; writing the same id twice does not duplicate it. */
+  async setTransaction(
+    id: string,
+    transaction: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt'>
+  ): Promise<void> {
+    await firestore
+      .collection('transactions')
+      .doc(id)
+      .set({
+        ...transaction,
+        date: firebase.firestore.Timestamp.fromDate(transaction.date),
+        createdAt: firebase.firestore.Timestamp.now(),
+        updatedAt: firebase.firestore.Timestamp.now(),
+      });
+  }
+
+  async addRecurringRule(rule: Omit<RecurringRule, 'id' | 'createdAt'>): Promise<RecurringRule> {
+    const docRef = await firestore.collection('recurringRules').add({
+      ...rule,
+      anchorDate: firebase.firestore.Timestamp.fromDate(rule.anchorDate),
+      lastDate: rule.lastDate ? firebase.firestore.Timestamp.fromDate(rule.lastDate) : null,
+      createdAt: firebase.firestore.Timestamp.now(),
+    });
+    return { ...rule, id: docRef.id, createdAt: new Date() };
+  }
+
+  /** Active recurring rules of a user. */
+  async getRecurringRules(userId: string): Promise<RecurringRule[]> {
+    const snapshot = await firestore
+      .collection('recurringRules')
+      .where('userId', '==', userId)
+      .where('active', '==', true)
+      .get();
+    return snapshot.docs.map(toRecurringRule);
+  }
+
+  /** Live list of all the user's recurring rules, active and stopped. */
+  subscribeToRecurringRules(
+    userId: string,
+    callback: (rules: RecurringRule[]) => void
+  ): () => void {
+    return firestore
+      .collection('recurringRules')
+      .where('userId', '==', userId)
+      .onSnapshot((snapshot) => callback(snapshot.docs.map(toRecurringRule)));
+  }
+
+  async updateRecurringRule(
+    id: string,
+    updates: Partial<
+      Pick<RecurringRule, 'active' | 'lastDate' | 'frequency' | 'template' | 'anchorDate'>
+    >
+  ): Promise<void> {
+    const data: Record<string, unknown> = { ...updates };
+    if (updates.lastDate) data.lastDate = firebase.firestore.Timestamp.fromDate(updates.lastDate);
+    if (updates.anchorDate) {
+      data.anchorDate = firebase.firestore.Timestamp.fromDate(updates.anchorDate);
+    }
+    await firestore.collection('recurringRules').doc(id).update(data);
+  }
+
+  /** One rule, or null if it no longer exists. */
+  async getRecurringRule(id: string): Promise<RecurringRule | null> {
+    const snapshot = await firestore.collection('recurringRules').doc(id).get();
+    if (!snapshot.exists) return null;
+    return toRecurringRule(snapshot as firebase.firestore.QueryDocumentSnapshot);
+  }
+
+  /** Ids of the transactions a recurring rule has created. */
+  async getRecurringCopyIds(userId: string, ruleId: string): Promise<string[]> {
+    const snapshot = await firestore
+      .collection('transactions')
+      .where('userId', '==', userId)
+      .where('recurringId', '==', ruleId)
+      .get();
+    return snapshot.docs.map((d) => d.id);
+  }
+
+  /** Writes many transactions under chosen ids, in batches (Firestore allows 500 per batch). */
+  async setTransactions(
+    entries: { id: string; transaction: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt'> }[]
+  ): Promise<void> {
+    const CHUNK = 450;
+    for (let i = 0; i < entries.length; i += CHUNK) {
+      const batch = firestore.batch();
+      const now = firebase.firestore.Timestamp.now();
+      for (const { id, transaction } of entries.slice(i, i + CHUNK)) {
+        batch.set(firestore.collection('transactions').doc(id), {
+          ...transaction,
+          date: firebase.firestore.Timestamp.fromDate(transaction.date),
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+      await batch.commit();
+    }
+  }
+
+  /** Deletes many transactions in batches (Firestore allows 500 writes per batch). */
+  async deleteTransactions(ids: string[]): Promise<void> {
+    const CHUNK = 450;
+    for (let i = 0; i < ids.length; i += CHUNK) {
+      const batch = firestore.batch();
+      for (const id of ids.slice(i, i + CHUNK)) {
+        batch.delete(firestore.collection('transactions').doc(id));
+      }
+      await batch.commit();
+    }
+  }
+
+  /** Deletes the rule document only; services/recurring removes its copies first. */
+  async deleteRecurringRule(id: string): Promise<void> {
+    await firestore.collection('recurringRules').doc(id).delete();
   }
 
   async addChatMessage(message: Omit<ChatMessage, 'id' | 'timestamp'>): Promise<ChatMessage> {

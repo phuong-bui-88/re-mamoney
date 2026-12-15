@@ -70,6 +70,27 @@ needs_restart() {
     [ -n "$1" ] && [ -n "$2" ] && [ "$1" != "$2" ]
 }
 
+# is_ngrok_v3 "VERSION OUTPUT": exit 0 for ngrok 3+ (needed for --url).
+# Under `npm run`, node_modules/.bin/ngrok (Expo's ngrok 2.x) comes first on PATH.
+is_ngrok_v3() {
+    local major
+    major="$(printf '%s' "$1" | sed -nE 's/.*version ([0-9]+)\..*/\1/p' | head -n 1)"
+    [ -n "$major" ] && [ "$major" -ge 3 ]
+}
+
+# find_ngrok: print the first ngrok 3+ binary on PATH (or ~/.local/bin).
+find_ngrok() {
+    local bin
+    for bin in $(type -ap ngrok) "$HOME/.local/bin/ngrok"; do
+        [ -x "$bin" ] || continue
+        if is_ngrok_v3 "$("$bin" version 2>/dev/null)"; then
+            printf '%s' "$bin"
+            return 0
+        fi
+    done
+    return 1
+}
+
 # --- ngrok ---
 
 get_tunnel_url() {
@@ -103,16 +124,17 @@ stop_metro_tunnel() {
 
 start_tunnel() {
     local wanted_url="$1"
-    if ! command -v ngrok > /dev/null 2>&1; then
-        log_error "ngrok not found on PATH (~/.local/bin/ngrok expected)"
+    local ngrok_bin
+    if ! ngrok_bin="$(find_ngrok)"; then
+        log_error "ngrok 3+ not found (~/.local/bin/ngrok expected; Expo's ngrok 2 can't use --url)"
         exit 1
     fi
     if [ -n "$wanted_url" ]; then
         log_info "Starting ngrok on $wanted_url -> localhost:$METRO_PORT ..."
-        nohup ngrok http "$METRO_PORT" --url="$wanted_url" --log=stdout > "$NGROK_LOG" 2>&1 &
+        nohup "$ngrok_bin" http "$METRO_PORT" --url="$wanted_url" --log=stdout > "$NGROK_LOG" 2>&1 &
     else
         log_info "Starting ngrok tunnel to localhost:$METRO_PORT ..."
-        nohup ngrok http "$METRO_PORT" --log=stdout > "$NGROK_LOG" 2>&1 &
+        nohup "$ngrok_bin" http "$METRO_PORT" --log=stdout > "$NGROK_LOG" 2>&1 &
     fi
     disown || true
     for _ in $(seq 1 20); do

@@ -87,6 +87,12 @@ jest.mock('@screens/AskScreen', () => {
   return () => React.createElement(Text, { testID: 'ask-screen' }, 'Ask');
 });
 
+jest.mock('@screens/RecurringScreen', () => {
+  const React = require('react');
+  const { Text } = require('react-native');
+  return () => React.createElement(Text, { testID: 'recurring-screen' }, 'Recurring');
+});
+
 jest.mock('@screens/SettingsScreen', () => {
   const React = require('react');
   const { Text } = require('react-native');
@@ -168,6 +174,19 @@ describe('App (native-stack migration)', () => {
     await waitFor(() => expect(screen.getByTestId('home-screen')).toBeTruthy());
     expect(screen.getByTestId('transactions-screen')).toBeTruthy();
     expect(screen.queryByTestId('login-screen')).toBeNull();
+  });
+
+  it('recurring_tab_replaces_ask_ai', async () => {
+    (firebaseService.onAuthStateChanged as jest.Mock).mockImplementation((cb) => {
+      cb({ uid: 'u1', email: 'test@test.com' });
+      return jest.fn();
+    });
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId('home-screen')).toBeTruthy());
+    expect(screen.getByTestId('tab-screen-Recurring')).toBeTruthy();
+    expect(screen.getByTestId('recurring-screen')).toBeTruthy();
+    expect(screen.queryByTestId('tab-screen-Ask')).toBeNull();
+    expect(screen.queryByTestId('ask-screen')).toBeNull();
   });
 
   it('persists the signed-in user as a device account', async () => {

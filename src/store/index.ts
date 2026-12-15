@@ -200,7 +200,19 @@ export const useAuthStore = create<AuthStore>((set) => ({
   },
 }));
 
+/** Leaves out the copies of disabled recurring rules; they stay saved, only hidden. */
+function visibleOnly(transactions: Transaction[], hiddenRuleIds: string[]): Transaction[] {
+  if (hiddenRuleIds.length === 0) return transactions;
+  const hidden = new Set(hiddenRuleIds);
+  return transactions.filter((t) => !t.recurringId || !hidden.has(t.recurringId));
+}
+
 interface TransactionStore {
+  /** Everything Firestore sent, hidden copies included. */
+  storedTransactions: Transaction[];
+  /** Ids of disabled recurring rules; their copies are left out of every list and total. */
+  hiddenRuleIds: string[];
+  /** The visible transactions (storedTransactions without hidden copies). */
   allTransactions: Transaction[];
   transactions: Transaction[];
   filter: TransactionFilter;
@@ -217,6 +229,7 @@ interface TransactionStore {
   setSelectedMonth: (month: number) => void;
   setSelectedYear: (year: number) => void;
   setAllTransactions: (transactions: Transaction[]) => void;
+  setHiddenRuleIds: (ids: string[]) => void;
   setPeriod: (start: Date, end: Date) => void;
   setTransactions: (transactions: Transaction[]) => void;
   setFilter: (filter: TransactionFilter) => void;
@@ -230,6 +243,8 @@ interface TransactionStore {
 }
 
 export const useTransactionStore = create<TransactionStore>((set, get) => ({
+  storedTransactions: [],
+  hiddenRuleIds: [],
   allTransactions: [],
   transactions: [],
   filter: {},
@@ -243,11 +258,17 @@ export const useTransactionStore = create<TransactionStore>((set, get) => ({
   totalExpense: 0,
   balance: 0,
 
-  setAllTransactions: (allTransactions: Transaction[]) => {
-    const { periodStart, periodEnd } = get();
+  setAllTransactions: (storedTransactions: Transaction[]) => {
+    const { periodStart, periodEnd, hiddenRuleIds } = get();
+    const allTransactions = visibleOnly(storedTransactions, hiddenRuleIds);
     const filtered = filterByPeriod(allTransactions, periodStart, periodEnd);
     const totals = computeTotals(filtered);
-    set({ allTransactions, transactions: filtered, ...totals });
+    set({ storedTransactions, allTransactions, transactions: filtered, ...totals });
+  },
+
+  setHiddenRuleIds: (hiddenRuleIds: string[]) => {
+    set({ hiddenRuleIds });
+    get().setAllTransactions(get().storedTransactions);
   },
 
   setPeriod: (start: Date, end: Date) => {
@@ -278,8 +299,8 @@ export const useTransactionStore = create<TransactionStore>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const newTransaction = await firebaseService.addTransaction(transaction);
-      const { allTransactions } = get();
-      const merged = allTransactions.filter((t) => t.id !== newTransaction.id);
+      const { storedTransactions } = get();
+      const merged = storedTransactions.filter((t) => t.id !== newTransaction.id);
       get().setAllTransactions([...merged, newTransaction]);
       set({ isLoading: false });
       return newTransaction;
@@ -293,8 +314,8 @@ export const useTransactionStore = create<TransactionStore>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       await firebaseService.updateTransaction(id, updates);
-      const { allTransactions } = get();
-      const updated = allTransactions.map((t) => (t.id === id ? { ...t, ...updates } : t));
+      const { storedTransactions } = get();
+      const updated = storedTransactions.map((t) => (t.id === id ? { ...t, ...updates } : t));
       get().setAllTransactions(updated);
       set({ isLoading: false });
     } catch (error) {
@@ -307,8 +328,8 @@ export const useTransactionStore = create<TransactionStore>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       await firebaseService.deleteTransaction(id);
-      const { allTransactions } = get();
-      const filtered = allTransactions.filter((t) => t.id !== id);
+      const { storedTransactions } = get();
+      const filtered = storedTransactions.filter((t) => t.id !== id);
       get().setAllTransactions(filtered);
       set({ isLoading: false });
     } catch (error) {
@@ -321,15 +342,12 @@ export const useTransactionStore = create<TransactionStore>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const transactions = await firebaseService.getTransactions(filter);
-      const { periodStart, periodEnd } = get();
-      const existingMap = new Map(get().allTransactions.map((t) => [t.id, t]));
+      const existingMap = new Map(get().storedTransactions.map((t) => [t.id, t]));
       for (const tx of transactions) {
         existingMap.set(tx.id, tx);
       }
-      const merged = Array.from(existingMap.values());
-      const filtered = filterByPeriod(merged, periodStart, periodEnd);
-      const totals = computeTotals(filtered);
-      set({ allTransactions: merged, transactions: filtered, ...totals, isLoading: false });
+      get().setAllTransactions(Array.from(existingMap.values()));
+      set({ isLoading: false });
     } catch (error) {
       set({ error: (error as Error).message, isLoading: false });
       throw error;

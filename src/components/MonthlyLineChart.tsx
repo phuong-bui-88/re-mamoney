@@ -55,11 +55,14 @@ const xFor = (month: number): number => PLOT_LEFT + SLOT_WIDTH * (month + 0.5);
 
 interface MonthlyLineChartProps {
   onMonthSelect?: (month: number) => void;
+  /** Tapping the month that is already active (e.g. to open its calendar). */
+  onActiveMonthPress?: (month: number) => void;
   onInfoPress?: () => void;
 }
 
 export default function MonthlyLineChart({
   onMonthSelect,
+  onActiveMonthPress,
   onInfoPress,
 }: MonthlyLineChartProps): React.ReactElement {
   const { allTransactions, selectedYear, selectedMonth } = useTransactionStore();
@@ -239,7 +242,9 @@ export default function MonthlyLineChart({
             key={`tap-${p.month}`}
             testID={`line-month-${p.month}`}
             style={[styles.tapOverlay, { left: xFor(p.month) - SLOT_WIDTH / 2, width: SLOT_WIDTH }]}
-            onPress={() => onMonthSelect?.(p.month)}
+            onPress={() =>
+              p.month === selectedMonth ? onActiveMonthPress?.(p.month) : onMonthSelect?.(p.month)
+            }
             accessibilityRole="button"
           />
         ))}

@@ -7,6 +7,7 @@ import type { Transaction } from '@/types';
 import { formatCurrency, formatDate } from '@utils/currency';
 import { CATEGORY_ICONS, CATEGORY_COLORS, FALLBACK_COLORS } from '@utils/categories';
 import { C as T } from '@theme/index';
+import { RECURRENCE_LABELS } from '@utils/recurrence';
 
 const C = {
   white: '#fff',
@@ -55,6 +56,15 @@ export default function TransactionRow({
   }
 
   const isExpense = transaction.type === 'expense';
+  // A copy made by a recurring rule is tagged "⟳ Every week" so it stands out from normal rows.
+  const recurringTag = transaction.recurringId ? (
+    <View style={styles.recurringTag} testID={`recurring-tag-${transaction.id}`}>
+      <Ionicons name="repeat" size={11} color={T.blue} />
+      <Text style={styles.recurringText}>
+        {RECURRENCE_LABELS[transaction.recurrence ?? 'monthly']}
+      </Text>
+    </View>
+  ) : null;
   const amountText = `${isExpense ? '-' : '+'}${formatCurrency(transaction.amount)}`;
 
   const rowContent =
@@ -80,6 +90,7 @@ export default function TransactionRow({
               {transaction.description}
             </Text>
           )}
+          {recurringTag}
         </View>
         <View
           style={[styles.pill, isExpense ? styles.pillExpense : styles.pillIncome]}
@@ -108,6 +119,7 @@ export default function TransactionRow({
           <Text style={styles.category}>{transaction.category}</Text>
           <Text style={styles.description}>{transaction.description}</Text>
           <Text style={styles.date}>{formatDate(transaction.date)}</Text>
+          {recurringTag}
         </View>
         <Text style={[styles.amount, isExpense ? styles.expense : styles.income]}>
           {amountText}
@@ -261,6 +273,17 @@ const styles = StyleSheet.create({
   },
   pillTextIncome: {
     color: T.green,
+  },
+  recurringTag: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 3,
+    marginTop: 3,
+  },
+  recurringText: {
+    color: T.blue,
+    fontSize: 12,
+    fontWeight: '600',
   },
   targetLabel: {
     color: T.primary,

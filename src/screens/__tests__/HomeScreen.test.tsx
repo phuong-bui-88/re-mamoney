@@ -4,8 +4,9 @@ import HomeScreen from '@screens/HomeScreen';
 import { useAuthStore } from '@store/index';
 import firebaseService from '@services/firebase';
 
+const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: jest.fn(), getParent: () => ({ navigate: jest.fn() }) }),
+  useNavigation: () => ({ navigate: mockNavigate, getParent: () => ({ navigate: jest.fn() }) }),
 }));
 
 jest.mock('@components/index', () => ({
@@ -82,6 +83,23 @@ describe('HomeScreen chart mode', () => {
     });
     expect(typeof lastProps('MonthlyLineChart').onMonthSelect).toBe('function');
     expect(typeof lastProps('MonthlyLineChart').onInfoPress).toBe('function');
+  });
+
+  it('active_month_tap_navigates_to_transactions', () => {
+    render(<HomeScreen />);
+    act(() => {
+      lastProps('MonthlyChart').onActiveMonthPress(4);
+    });
+    expect(mockNavigate).toHaveBeenCalledWith('Transactions');
+
+    mockNavigate.mockClear();
+    act(() => {
+      lastProps('PeriodFilter').onChartModeToggle();
+    });
+    act(() => {
+      lastProps('MonthlyLineChart').onActiveMonthPress(4);
+    });
+    expect(mockNavigate).toHaveBeenCalledWith('Transactions');
   });
 });
 

@@ -42,7 +42,16 @@ export default function TransactionListScreen(): React.ReactElement {
         useTransactionStore.getState().setAllTransactions(transactions);
       }
     );
-    return unsubscribe;
+    // Copies of disabled recurring rules stay saved but are hidden from lists and totals.
+    const unsubscribeRules = firebaseService.subscribeToRecurringRules(selectedUser.id, (rules) => {
+      useTransactionStore
+        .getState()
+        .setHiddenRuleIds(rules.filter((r) => !r.active).map((r) => r.id));
+    });
+    return () => {
+      unsubscribe();
+      unsubscribeRules();
+    };
   }, [selectedUser]);
 
   useEffect(() => {

@@ -212,16 +212,40 @@ describe('MonthlyChart', () => {
     expect(onSelect).toHaveBeenCalledWith(4);
   });
 
-  it('tapping the same bar toggles the active state', () => {
+  it('tapping_active_bar_keeps_value_pill', () => {
     useTransactionStore.setState({
       allTransactions: [mockTransaction({ id: '1', amount: 50000, date: new Date('2026-05-15') })],
     });
     render(<MonthlyChart />);
-    const bars = screen.getAllByRole('button');
-    fireEvent.press(bars[4]);
+    fireEvent.press(screen.getByTestId('bar-month-4'));
     expect(screen.getByText(formatCurrency(50000))).toBeTruthy();
-    fireEvent.press(bars[4]);
-    expect(screen.queryByText(formatCurrency(50000))).toBeNull();
+    fireEvent.press(screen.getByTestId('bar-month-4'));
+    expect(screen.getByText(formatCurrency(50000))).toBeTruthy();
+  });
+
+  it('tapping_active_bar_calls_onActiveMonthPress', () => {
+    const onActiveMonthPress = jest.fn();
+    useTransactionStore.setState({
+      allTransactions: [mockTransaction({ id: '1', amount: 50000, date: new Date('2026-05-15') })],
+    });
+    render(<MonthlyChart onActiveMonthPress={onActiveMonthPress} />);
+    fireEvent.press(screen.getByTestId('bar-month-4'));
+    expect(onActiveMonthPress).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId('bar-month-4'));
+    expect(onActiveMonthPress).toHaveBeenCalledWith(4);
+  });
+
+  it('tapping_other_bar_selects_without_navigating', () => {
+    const onSelect = jest.fn();
+    const onActiveMonthPress = jest.fn();
+    useTransactionStore.setState({
+      allTransactions: [mockTransaction({ id: '1', amount: 50000, date: new Date('2026-05-15') })],
+    });
+    render(<MonthlyChart onMonthSelect={onSelect} onActiveMonthPress={onActiveMonthPress} />);
+    fireEvent.press(screen.getByTestId('bar-month-4'));
+    fireEvent.press(screen.getByTestId('bar-month-2'));
+    expect(onSelect).toHaveBeenLastCalledWith(2);
+    expect(onActiveMonthPress).not.toHaveBeenCalled();
   });
 
   it('shows correct amount for expense (negative net)', () => {
@@ -241,7 +265,7 @@ describe('MonthlyChart', () => {
     expect(onInfo).toHaveBeenCalledTimes(1);
   });
 
-  it('does not call onMonthSelect when toggling the same bar off', () => {
+  it('does not call onMonthSelect when tapping the active bar again', () => {
     const onSelect = jest.fn();
     useTransactionStore.setState({
       allTransactions: [mockTransaction({ id: '1', amount: 50000, date: new Date('2026-05-15') })],
@@ -401,6 +425,18 @@ describe('MonthlyChart', () => {
       endDrag();
       expect(onSelect).not.toHaveBeenCalled();
       expect(screen.getByText(formatCurrency(700000))).toBeTruthy();
+    });
+
+    it('drag_does_not_call_onActiveMonthPress', () => {
+      const onActiveMonthPress = jest.fn();
+      render(<MonthlyChart onActiveMonthPress={onActiveMonthPress} />);
+      startDrag();
+      moveDrag(-1);
+      endDrag();
+      startDrag();
+      moveDrag(0);
+      endDrag();
+      expect(onActiveMonthPress).not.toHaveBeenCalled();
     });
 
     it('stops at January and December', () => {

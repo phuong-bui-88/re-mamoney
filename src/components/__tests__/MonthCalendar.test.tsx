@@ -499,3 +499,57 @@ describe('MonthCalendar', () => {
     });
   });
 });
+
+describe('MonthCalendar — recurring mark', () => {
+  const recurring = (id: string, date: Date, amount: number): Transaction => ({
+    ...tx(id, date, 'expense', amount),
+    recurringId: 'rule-1',
+    recurrence: 'weekly',
+  });
+
+  it('marks_days_with_a_recurring_transaction', () => {
+    render(
+      <MonthCalendar
+        {...defaultProps}
+        transactions={[recurring('r1', new Date(2026, 6, 1, 9), 2000000)]}
+      />
+    );
+    expect(screen.getByTestId('day-recurring-1')).toBeTruthy();
+    expect(screen.getByTestId('day-1').props.accessibilityLabel).toBe('1, has recurring');
+  });
+
+  it('no_mark_for_days_with_only_normal_transactions', () => {
+    render(
+      <MonthCalendar
+        {...defaultProps}
+        transactions={[tx('n1', new Date(2026, 6, 14, 9), 'expense', 106000)]}
+      />
+    );
+    expect(screen.queryByTestId('day-recurring-14')).toBeNull();
+    expect(screen.getByTestId('day-14').props.accessibilityLabel).toBe('14');
+  });
+
+  it('mixed_day_is_marked_and_keeps_its_net_amount', () => {
+    render(
+      <MonthCalendar
+        {...defaultProps}
+        transactions={[
+          recurring('r1', new Date(2026, 6, 3, 9), 20000),
+          tx('n1', new Date(2026, 6, 3, 12), 'expense', 10000),
+        ]}
+      />
+    );
+    expect(screen.getByTestId('day-recurring-3')).toBeTruthy();
+    expect(within(screen.getByTestId('day-pill-3')).getByText('-30k')).toBeTruthy();
+  });
+
+  it('ignores_recurring_transactions_of_other_months', () => {
+    render(
+      <MonthCalendar
+        {...defaultProps}
+        transactions={[recurring('r1', new Date(2026, 7, 1, 9), 2000000)]}
+      />
+    );
+    expect(screen.queryByTestId('day-recurring-1')).toBeNull();
+  });
+});

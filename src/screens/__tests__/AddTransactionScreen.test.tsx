@@ -350,30 +350,81 @@ describe('AddTransactionScreen - paste button', () => {
     expect(input.props.value).toBe('');
   });
 
-  it('hides paste button when input has text', async () => {
-    render(<AddTransactionScreen />);
-    const input = screen.getByPlaceholderText('What did you spend?');
-
+  const typeText = async (text: string): Promise<void> => {
     await act(async () => {
-      fireEvent.changeText(input, 'Coffee 30k');
+      fireEvent.changeText(screen.getByPlaceholderText('What did you spend?'), text);
     });
+  };
 
-    expect(screen.queryByLabelText('Paste from clipboard')).toBeNull();
+  const pressPaste = async (): Promise<void> => {
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText('Paste from clipboard'));
+    });
+  };
+
+  it('paste_stays_visible_while_typing', async () => {
+    render(<AddTransactionScreen />);
+    await typeText('Coffee 30k');
+    expect(screen.getByLabelText('Paste from clipboard')).toBeTruthy();
+    expect(within(screen.getByTestId('today-row')).getByTestId('tx-paste')).toBeTruthy();
   });
 
-  it('shows paste button again after input is cleared', async () => {
+  it('paste_with_text_adds_clipboard_on_new_line', async () => {
+    (Clipboard.getStringAsync as jest.Mock).mockResolvedValue('Tea 20k');
     render(<AddTransactionScreen />);
-    const input = screen.getByPlaceholderText('What did you spend?');
+    await typeText('Coffee 30k  ');
+    await pressPaste();
+    expect(screen.getByPlaceholderText('What did you spend?').props.value).toBe(
+      'Coffee 30k\nTea 20k'
+    );
+  });
 
-    await act(async () => {
-      fireEvent.changeText(input, 'Coffee 30k');
-    });
-    expect(screen.queryByLabelText('Paste from clipboard')).toBeNull();
+  it('paste_with_empty_clipboard_keeps_typed_text', async () => {
+    (Clipboard.getStringAsync as jest.Mock).mockResolvedValue('');
+    render(<AddTransactionScreen />);
+    await typeText('Coffee 30k');
+    await pressPaste();
+    expect(screen.getByPlaceholderText('What did you spend?').props.value).toBe('Coffee 30k');
+  });
 
+  it('paste_disabled_while_saving', async () => {
+    let resolveSave: () => void = () => {};
+    (firebaseService.addTransaction as jest.Mock).mockReturnValue(
+      new Promise<void>((r) => {
+        resolveSave = r;
+      })
+    );
+    render(<AddTransactionScreen />);
+    await typeText('Coffee 30k');
     await act(async () => {
-      fireEvent.changeText(input, '');
+      fireEvent.press(screen.getByText('Send'));
     });
-    expect(screen.getByLabelText('Paste from clipboard')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('Saving...')).toBeTruthy());
+    expect(StyleSheet.flatten(screen.getByTestId('tx-paste-wrap').props.style).opacity).toBe(0.4);
+    expect(screen.getByTestId('tx-paste').props.accessibilityState).toEqual(
+      expect.objectContaining({ disabled: true })
+    );
+    await pressPaste();
+    expect(Clipboard.getStringAsync).not.toHaveBeenCalled();
+    await act(async () => {
+      resolveSave();
+    });
+  });
+
+  it('paste_wrapper_keeps_input_focus_on_mousedown', () => {
+    render(<AddTransactionScreen />);
+    const wrap = screen.getByTestId('tx-paste-wrap');
+    expect(within(wrap).getByTestId('tx-paste')).toBeTruthy();
+    const preventDefault = jest.fn();
+    wrap.props.onMouseDown({ preventDefault });
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+  });
+
+  it('type_and_paste_icons_in_today_row', () => {
+    render(<AddTransactionScreen />);
+    const row = screen.getByTestId('today-row');
+    expect(within(row).getByTestId('tx-type-toggle')).toBeTruthy();
+    expect(within(row).getByTestId('tx-paste')).toBeTruthy();
   });
 });
 
@@ -524,7 +575,8 @@ describe('AddTransactionScreen - swipe to delete', () => {
     useTransactionStore.setState({
       periodStart: today,
       periodEnd: endOfDay,
-      allTransactions: [
+      // The store keeps every Firestore transaction in storedTransactions.
+      storedTransactions: [
         {
           id: 'tx-d1',
           userId: 'test-user',
@@ -573,6 +625,10 @@ describe('AddTransactionScreen - swipe to delete', () => {
         },
       ],
     });
+    // Derives allTransactions from storedTransactions, as the Firestore listener does.
+    useTransactionStore
+      .getState()
+      .setAllTransactions(useTransactionStore.getState().storedTransactions);
 
     render(<AddTransactionScreen />);
 
@@ -1676,5 +1732,41 @@ describe('AddTransactionScreen - expense / income toggle', () => {
     expect(applyType(tx, 'income')).toEqual({ type: 'income', category: 'other', amount: 1 });
     expect(applyType(tx, 'expense')).toEqual(tx);
     expect(tx.type).toBe('expense');
+  });
+});
+
+describe('Recurring (moved to its own tab)', () => {
+  it('add_screen_has_no_recurring_toggle', () => {
+    render(<AddTransactionScreen />);
+    expect(screen.queryByTestId('tx-recurring-toggle')).toBeNull();
+    expect(screen.queryByTestId('recurring-options')).toBeNull();
+  });
+
+  it('recurring_transactions_show_repeat_badge_in_feed', () => {
+    const now = new Date();
+    const base = {
+      userId: 'test-user',
+      type: 'expense' as const,
+      category: 'food',
+      date: now,
+      createdAt: now,
+      updatedAt: now,
+    };
+    useTransactionStore.setState({
+      allTransactions: [
+        {
+          ...base,
+          id: 'r1',
+          amount: 100,
+          description: 'Rent',
+          recurringId: 'rule-1',
+          recurrence: 'monthly',
+        },
+        { ...base, id: 'n1', amount: 50, description: 'Tea' },
+      ],
+    });
+    render(<AddTransactionScreen />);
+    expect(screen.getByTestId('recurring-badge-r1')).toBeTruthy();
+    expect(screen.queryByTestId('recurring-badge-n1')).toBeNull();
   });
 });

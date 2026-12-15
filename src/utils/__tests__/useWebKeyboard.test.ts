@@ -207,6 +207,36 @@ describe('installNoPageScroll', () => {
     expect(e.preventDefault).not.toHaveBeenCalled();
   });
 
+  // react-native-web's Switch is a hidden <input type="checkbox">: cancelling its touch made the
+  // first tap on iPhone only focus it, so a recurring switch needed two taps.
+  it('does_not_intercept_a_checkbox_switch', () => {
+    installNoPageScroll();
+    const checkbox = field('INPUT', { type: 'checkbox' });
+    const e = touch(checkbox);
+    docHandlers.touchstart?.(e);
+    expect(e.preventDefault).not.toHaveBeenCalled();
+    expect(checkbox.focus).not.toHaveBeenCalled();
+  });
+
+  it.each(['radio', 'button', 'range'])('does_not_intercept_%s_inputs', (type) => {
+    installNoPageScroll();
+    const e = touch(field('INPUT', { type }));
+    docHandlers.touchstart?.(e);
+    expect(e.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it.each(['text', 'email', 'number', 'search', ''])(
+    'still_intercepts_text_like_inputs (type="%s")',
+    (type) => {
+      installNoPageScroll();
+      const input = field('INPUT', { type });
+      const e = touch(input);
+      docHandlers.touchstart?.(e);
+      expect(e.preventDefault).toHaveBeenCalled();
+      expect(input.focus).toHaveBeenCalledWith({ preventScroll: true });
+    }
+  );
+
   it('leaves read-only fields alone', () => {
     installNoPageScroll();
     const e = touch(field('INPUT', { readOnly: true }));

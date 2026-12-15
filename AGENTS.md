@@ -49,7 +49,8 @@ src/
 ├── App.tsx                         # Stack + Bottom Tab navigation
 ├── index.tsx                       # Expo entry
 ├── screens/                        # LoginScreen, HomeScreen, AddTransactionScreen, 
-│                                   # TransactionListScreen, AskScreen, SettingsScreen
+│                                   # TransactionListScreen, RecurringScreen, SettingsScreen
+│                                   # (AskScreen kept but not in the tab bar)
 ├── services/firebase.ts            # Firebase Auth/Firestore singleton
 ├── store/index.ts                  # Zustand: useAuthStore, useTransactionStore
 ├── types/index.ts                  # Interfaces: Transaction, User, ChatMessage
@@ -93,7 +94,7 @@ const { transactions, balance } = useTransactionStore();
 
 **`src/App.tsx` structure:**
 - Stack Navigator: `if (!user)` → LoginScreen, else → BottomTabNavigator
-- BottomTabNavigator: HomeScreen, TransactionListScreen, AskScreen, SettingsScreen
+- BottomTabNavigator: HomeScreen, TransactionListScreen, RecurringScreen, SettingsScreen
 
 ## Test Credentials
 

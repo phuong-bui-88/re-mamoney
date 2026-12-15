@@ -250,3 +250,42 @@ describe('EditTransactionScreen – hands-on guide', () => {
     ).toBeUndefined();
   });
 });
+
+describe('Recurring transaction', () => {
+  const recurringTx = { ...mockTransaction, recurringId: 'rule-9', recurrence: 'weekly' as const };
+
+  it('no_repeat_row_for_normal_transaction', () => {
+    render(<EditTransactionScreen />);
+    expect(screen.queryByTestId('edit-recurring-row')).toBeNull();
+    expect(screen.queryByTestId('edit-stop-recurring')).toBeNull();
+  });
+
+  it('shows_frequency_and_stop_for_recurring_transaction', () => {
+    useTransactionStore.setState({ allTransactions: [recurringTx], transactions: [recurringTx] });
+    render(<EditTransactionScreen />);
+    expect(screen.getByText('Every week')).toBeTruthy();
+    expect(screen.getByTestId('edit-stop-recurring')).toBeTruthy();
+  });
+
+  it('stop_disables_rule_and_keeps_its_copies', async () => {
+    const rule = {
+      id: 'rule-9',
+      userId: 'user1',
+      frequency: 'weekly' as const,
+      active: true,
+      anchorDate: new Date(2026, 11, 1),
+      lastDate: new Date(2026, 11, 8),
+      template: { type: 'expense' as const, amount: 5, category: 'food', description: 'x' },
+      createdAt: new Date(2026, 11, 1),
+    };
+    (firebaseService.getRecurringRule as jest.Mock).mockResolvedValueOnce(rule);
+    useTransactionStore.setState({ allTransactions: [recurringTx], transactions: [recurringTx] });
+    render(<EditTransactionScreen />);
+    fireEvent.press(screen.getByTestId('edit-stop-recurring'));
+    await waitFor(() => expect(screen.getByText('Repeat stopped')).toBeTruthy());
+    expect(firebaseService.getRecurringRule).toHaveBeenCalledWith('rule-9');
+    expect(firebaseService.updateRecurringRule).toHaveBeenCalledWith('rule-9', { active: false });
+    expect(firebaseService.deleteTransactions).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('edit-stop-recurring')).toBeNull();
+  });
+});

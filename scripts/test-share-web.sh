@@ -81,6 +81,24 @@ check "needs_restart: no fixed domain set -> reuse any tunnel" \
 check "needs_restart: no tunnel running -> nothing to restart" \
     "1" "$(status_of needs_restart "" https://xyz.ngrok-free.app)"
 
+check "is_ngrok_v3: Expo's bundled ngrok 2 -> rejected" \
+    "1" "$(status_of is_ngrok_v3 "ngrok version 2.3.41")"
+check "is_ngrok_v3: ngrok 3 -> accepted" \
+    "0" "$(status_of is_ngrok_v3 "ngrok version 3.39.13")"
+check "is_ngrok_v3: no output -> rejected" \
+    "1" "$(status_of is_ngrok_v3 "")"
+
+FAKE_DIR="$(mktemp -d)"
+mkdir -p "$FAKE_DIR/v2" "$FAKE_DIR/v3"
+printf '#!/bin/sh\necho "ngrok version 2.3.41"\n' > "$FAKE_DIR/v2/ngrok"
+printf '#!/bin/sh\necho "ngrok version 3.39.13"\n' > "$FAKE_DIR/v3/ngrok"
+chmod +x "$FAKE_DIR/v2/ngrok" "$FAKE_DIR/v3/ngrok"
+check "find_ngrok: skips ngrok 2 earlier on PATH, picks ngrok 3" \
+    "$FAKE_DIR/v3/ngrok" "$(PATH="$FAKE_DIR/v2:$FAKE_DIR/v3:$PATH" HOME="$FAKE_DIR" find_ngrok)"
+check "find_ngrok: only ngrok 2 available -> fails" \
+    "1" "$(PATH="$FAKE_DIR/v2:/usr/bin:/bin" HOME="$FAKE_DIR" status_of find_ngrok)"
+rm -rf "$FAKE_DIR"
+
 echo ""
 echo "Passed: $PASSED  Failed: $FAILED"
 [ "$FAILED" -eq 0 ]

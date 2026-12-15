@@ -18,6 +18,8 @@ const mockTransaction = (
 
 beforeEach(() => {
   useTransactionStore.setState({
+    storedTransactions: [],
+    hiddenRuleIds: [],
     allTransactions: [],
     transactions: [],
     selectedMonth: 6,
@@ -221,6 +223,78 @@ describe('useTransactionStore', () => {
       expect(state.totalIncome).toBe(0);
       expect(state.totalExpense).toBe(0);
       expect(state.balance).toBe(0);
+    });
+  });
+
+  describe('hidden recurring rules', () => {
+    const period = (): void =>
+      useTransactionStore.getState().setPeriod(new Date('2026-07-01'), new Date('2026-07-31'));
+    const copy = mockTransaction({
+      id: 'r-off_2026-07-01',
+      type: 'income',
+      amount: 2000000,
+      recurringId: 'r-off',
+    });
+    const enabledCopy = mockTransaction({ id: 'r-on_2026-07-02', recurringId: 'r-on' });
+    const manual = mockTransaction({ id: 'manual', amount: 30000 });
+
+    it('hides_copies_of_disabled_rules_from_lists_and_totals', () => {
+      period();
+      useTransactionStore.getState().setHiddenRuleIds(['r-off']);
+      useTransactionStore.getState().setAllTransactions([copy, enabledCopy, manual]);
+      const state = useTransactionStore.getState();
+      expect(state.allTransactions.map((t) => t.id)).toEqual(['r-on_2026-07-02', 'manual']);
+      expect(state.transactions.map((t) => t.id)).toEqual(['r-on_2026-07-02', 'manual']);
+      expect(state.totalIncome).toBe(0);
+      expect(state.totalExpense).toBe(80000);
+      expect(state.storedTransactions).toHaveLength(3);
+    });
+
+    it('shows_copies_again_when_rule_is_enabled', () => {
+      period();
+      useTransactionStore.getState().setAllTransactions([copy, manual]);
+      useTransactionStore.getState().setHiddenRuleIds(['r-off']);
+      expect(useTransactionStore.getState().totalIncome).toBe(0);
+      useTransactionStore.getState().setHiddenRuleIds([]);
+      const state = useTransactionStore.getState();
+      expect(state.allTransactions).toHaveLength(2);
+      expect(state.totalIncome).toBe(2000000);
+    });
+
+    it('keeps_hidden_copies_through_local_add_update_delete', async () => {
+      period();
+      useTransactionStore.getState().setHiddenRuleIds(['r-off']);
+      useTransactionStore.getState().setAllTransactions([copy, manual]);
+      (firebaseService.addTransaction as jest.Mock).mockResolvedValue(
+        mockTransaction({ id: 'new-id' })
+      );
+      (firebaseService.updateTransaction as jest.Mock).mockResolvedValue(undefined);
+      (firebaseService.deleteTransaction as jest.Mock).mockResolvedValue(undefined);
+      const store = useTransactionStore.getState();
+      await store.addTransaction({
+        userId: 'user-1',
+        type: 'expense',
+        amount: 1,
+        category: 'food',
+        description: 'x',
+        date: new Date('2026-07-20'),
+      });
+      await store.updateTransaction('manual', { amount: 40000 });
+      await store.deleteTransaction('new-id');
+      useTransactionStore.getState().setHiddenRuleIds([]);
+      expect(
+        useTransactionStore
+          .getState()
+          .allTransactions.map((t) => t.id)
+          .sort()
+      ).toEqual(['manual', 'r-off_2026-07-01']);
+    });
+
+    it('transactions_without_recurringId_are_never_hidden', () => {
+      period();
+      useTransactionStore.getState().setHiddenRuleIds(['manual', 'r-off']);
+      useTransactionStore.getState().setAllTransactions([manual]);
+      expect(useTransactionStore.getState().allTransactions).toHaveLength(1);
     });
   });
 });

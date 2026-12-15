@@ -126,6 +126,52 @@ describe('TransactionListScreen', () => {
     expect(unsubscribe).toHaveBeenCalledTimes(1);
   });
 
+  it('hides_copies_of_disabled_rules_and_unsubscribes_from_rules', () => {
+    useTransactionStore.setState({ storedTransactions: [], hiddenRuleIds: [] });
+    let sendTx: (txs: unknown[]) => void = () => {};
+    let sendRules: (rules: unknown[]) => void = () => {};
+    const unsubscribeRules = jest.fn();
+    (firebaseService.subscribeToTransactions as jest.Mock).mockImplementation(
+      (_f: unknown, cb: (txs: unknown[]) => void) => {
+        sendTx = cb;
+        return jest.fn();
+      }
+    );
+    (firebaseService.subscribeToRecurringRules as jest.Mock).mockImplementation(
+      (_u: string, cb: (rules: unknown[]) => void) => {
+        sendRules = cb;
+        return unsubscribeRules;
+      }
+    );
+    const { unmount } = render(<TransactionListScreen />);
+    expect(firebaseService.subscribeToRecurringRules).toHaveBeenCalledWith(
+      'test-user',
+      expect.any(Function)
+    );
+    const tx = (id: string, recurringId?: string) => ({
+      id,
+      userId: 'test-user',
+      type: 'income',
+      amount: 2000000,
+      category: 'salary',
+      description: id,
+      date: new Date(2026, 6, 1),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      recurringId,
+    });
+    act(() => {
+      sendTx([tx('copy', 'r-off'), tx('manual')]);
+      sendRules([
+        { id: 'r-off', active: false },
+        { id: 'r-on', active: true },
+      ]);
+    });
+    expect(useTransactionStore.getState().allTransactions.map((t) => t.id)).toEqual(['manual']);
+    unmount();
+    expect(unsubscribeRules).toHaveBeenCalledTimes(1);
+  });
+
   it('subscribes with the correct userId from auth store', () => {
     useAuthStore.setState({
       user: {

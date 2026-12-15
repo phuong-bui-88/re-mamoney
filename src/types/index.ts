@@ -10,6 +10,32 @@ export interface Transaction {
   createdAt: Date;
   updatedAt: Date;
   userText?: string;
+  /** Set when the transaction belongs to a recurring rule (the first one or a generated copy). */
+  recurringId?: string;
+  recurrence?: RecurrenceFrequency;
+}
+
+export type RecurrenceFrequency = 'daily' | 'weekly' | 'monthly';
+
+export interface RecurringTemplate {
+  type: 'income' | 'expense';
+  amount: number;
+  category: string;
+  description: string;
+  userText?: string;
+}
+
+export interface RecurringRule {
+  id: string;
+  userId: string;
+  frequency: RecurrenceFrequency;
+  active: boolean;
+  /** The first occurrence; monthly rules keep its day of month. */
+  anchorDate: Date;
+  /** The latest occurrence already saved as a transaction; null until the first one is. */
+  lastDate: Date | null;
+  template: RecurringTemplate;
+  createdAt: Date;
 }
 
 export interface User {

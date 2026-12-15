@@ -4,10 +4,10 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useFonts } from 'expo-font';
 import AddTransactionScreen from '@screens/AddTransactionScreen';
-import AskScreen from '@screens/AskScreen';
 import EditTransactionScreen from '@screens/EditTransactionScreen';
 import HomeScreen from '@screens/HomeScreen';
 import LoginScreen from '@screens/LoginScreen';
+import RecurringScreen from '@screens/RecurringScreen';
 import SettingsScreen from '@screens/SettingsScreen';
 import TransactionListScreen from '@screens/TransactionListScreen';
 import TabBarLabel from '@components/TabBarLabel';
@@ -128,14 +128,15 @@ function HomeTabNavigator() {
           }}
         />
         <Tab.Screen
-          name="Ask"
-          component={AskScreen}
+          name="Recurring"
+          component={RecurringScreen}
           options={{
+            headerShown: false,
             tabBarLabel: ({ focused, color }) => (
-              <TabBarLabel label="Ask AI" focused={focused} color={color} />
+              <TabBarLabel label="Recurring" focused={focused} color={color} />
             ),
             tabBarIcon: ({ color, size }) => (
-              <Ionicons name="chatbubble-ellipses-outline" size={size} color={color} />
+              <Ionicons name="repeat-outline" size={size} color={color} />
             ),
           }}
         />

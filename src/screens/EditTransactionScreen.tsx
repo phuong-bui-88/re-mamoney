@@ -18,10 +18,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTransactionStore } from '@store/index';
 import { useTourStore } from '@store/tourStore';
 import TourHint from '@components/TourHint';
+import DatePickerModal from '@components/DatePickerModal';
 import { tourRing } from '@styles/index';
 import { TOURS } from '@utils/tour';
 import { formatCurrency, formatDate } from '@utils/currency';
 import { parseDate } from '@utils/dateParser';
+import { RECURRENCE_LABELS } from '@utils/recurrence';
+import firebaseService from '@services/firebase';
+import { setRuleActive } from '@services/recurring';
 import {
   CATEGORY_LABELS,
   CATEGORY_ICONS,
@@ -73,85 +77,8 @@ export default function EditTransactionScreen(): React.ReactElement | null {
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [dateModalOpen, setDateModalOpen] = useState(false);
-  const [calendarDate, setCalendarDate] = useState(() => {
-    const d = initialDate;
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  });
-  const [viewMonth, setViewMonth] = useState(initialDate.getMonth());
-  const [viewYear, setViewYear] = useState(initialDate.getFullYear());
-
-  const MONTH_NAMES = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
-  ];
-  const DAY_LABELS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
-
-  const getDaysInMonth = (month: number, year: number): number =>
-    new Date(year, month + 1, 0).getDate();
-
-  const getFirstDayOfMonth = (month: number, year: number): number => {
-    const day = new Date(year, month, 1).getDay();
-    return day === 0 ? 6 : day - 1;
-  };
-
-  const calendarDays = useMemo(() => {
-    const total = getDaysInMonth(viewMonth, viewYear);
-    const start = getFirstDayOfMonth(viewMonth, viewYear);
-    const cells: (number | null)[] = [];
-    for (let i = 0; i < start; i++) cells.push(null);
-    for (let d = 1; d <= total; d++) cells.push(d);
-    return cells;
-  }, [viewMonth, viewYear]);
-
-  const navigateMonth = (delta: number) => {
-    let newMonth = viewMonth + delta;
-    let newYear = viewYear;
-    if (newMonth < 0) {
-      newMonth = 11;
-      newYear -= 1;
-    } else if (newMonth > 11) {
-      newMonth = 0;
-      newYear += 1;
-    }
-    setViewMonth(newMonth);
-    setViewYear(newYear);
-  };
-
-  const handleDayPress = (day: number) => {
-    const selected = new Date(viewYear, viewMonth, day);
-    setCalendarDate(selected);
-  };
-
-  const handleToday = () => {
-    const now = new Date();
-    setViewMonth(now.getMonth());
-    setViewYear(now.getFullYear());
-    setCalendarDate(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
-  };
-
-  const handleDateOk = () => {
-    setDateInput(formatDate(calendarDate));
-    setDateModalOpen(false);
-  };
-
-  const handleDateCancel = () => {
-    const d = calendarDate;
-    setCalendarDate(new Date(d.getFullYear(), d.getMonth(), d.getDate()));
-    setViewMonth(d.getMonth());
-    setViewYear(d.getFullYear());
-    setDateModalOpen(false);
-  };
-
+  const [pickedDate, setPickedDate] = useState(initialDate);
+  const [repeatStopped, setRepeatStopped] = useState(false);
   const computedAmount = useMemo(() => {
     const num = parseInt(amountInput.replace(/[.,\s]/g, ''), 10) || 0;
     return multiplyBy1000 ? num * 1000 : num;
@@ -169,6 +96,20 @@ export default function EditTransactionScreen(): React.ReactElement | null {
   }));
 
   const preview = formatCurrency(computedAmount);
+
+  const handleStopRepeat = async () => {
+    if (!transaction.recurringId) return;
+    try {
+      const rule = await firebaseService.getRecurringRule(transaction.recurringId);
+      if (rule) {
+        // Hides every copy of the rule, this one too; the screen then closes by itself.
+        await setRuleActive(rule, false);
+      }
+      setRepeatStopped(true);
+    } catch {
+      Alert.alert('Error', 'Failed to stop repeating');
+    }
+  };
 
   const handleSave = async () => {
     if (savingRef.current) return;
@@ -289,6 +230,31 @@ export default function EditTransactionScreen(): React.ReactElement | null {
           </View>
         </View>
 
+        {transaction.recurringId && (
+          <View style={styles.fieldRow} testID="edit-recurring-row">
+            <Text style={styles.label}>Repeat:</Text>
+            <View style={styles.repeatRow}>
+              <Ionicons name="repeat" size={14} color={repeatStopped ? C.textLight : C.blue} />
+              <Text style={styles.repeatText}>
+                {repeatStopped
+                  ? 'Repeat stopped'
+                  : RECURRENCE_LABELS[transaction.recurrence ?? 'monthly']}
+              </Text>
+              {!repeatStopped && (
+                <TouchableOpacity
+                  testID="edit-stop-recurring"
+                  onPress={handleStopRepeat}
+                  style={styles.repeatStop}
+                  accessibilityRole="button"
+                  accessibilityLabel="Stop repeating"
+                >
+                  <Text style={styles.repeatStopText}>Stop</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        )}
+
         <View style={styles.fieldRow}>
           <Text style={styles.label}>Category:</Text>
           <TouchableOpacity
@@ -358,111 +324,16 @@ export default function EditTransactionScreen(): React.ReactElement | null {
           </TouchableOpacity>
         </View>
 
-        <Modal visible={dateModalOpen} transparent animationType="fade">
-          <TouchableOpacity
-            style={styles.overlayBase}
-            onPress={() => setDateModalOpen(false)}
-            activeOpacity={1}
-          >
-            <View style={styles.calendarContainer}>
-              <Text style={styles.calendarTitle}>Select Date</Text>
-
-              <View style={styles.calendarNav}>
-                <TouchableOpacity
-                  onPress={() => navigateMonth(-1)}
-                  style={styles.calendarNavBtn}
-                  activeOpacity={0.6}
-                >
-                  <Ionicons name="chevron-back" size={20} color={C.textDark} />
-                </TouchableOpacity>
-                <Text style={styles.calendarMonthYear}>
-                  {MONTH_NAMES[viewMonth]} {viewYear}
-                </Text>
-                <TouchableOpacity
-                  onPress={() => navigateMonth(1)}
-                  style={styles.calendarNavBtn}
-                  activeOpacity={0.6}
-                  testID="calendar-next-month"
-                >
-                  <Ionicons name="chevron-forward" size={20} color={C.textDark} />
-                </TouchableOpacity>
-              </View>
-
-              <View style={styles.calendarWeekRow}>
-                {DAY_LABELS.map((label) => (
-                  <Text key={label} style={styles.calendarWeekLabel}>
-                    {label}
-                  </Text>
-                ))}
-              </View>
-
-              <View style={styles.calendarGrid}>
-                {calendarDays.map((day, idx) => {
-                  if (day === null) {
-                    return <View key={`empty-${idx}`} style={styles.calendarDayCell} />;
-                  }
-                  const today = new Date();
-                  const isToday =
-                    day === today.getDate() &&
-                    viewMonth === today.getMonth() &&
-                    viewYear === today.getFullYear();
-                  const isSelected =
-                    day === calendarDate.getDate() &&
-                    viewMonth === calendarDate.getMonth() &&
-                    viewYear === calendarDate.getFullYear();
-                  return (
-                    <TouchableOpacity
-                      key={`day-${day}`}
-                      style={[
-                        styles.calendarDayCell,
-                        isToday && !isSelected && styles.calendarDayToday,
-                        isSelected && styles.calendarDaySelected,
-                      ]}
-                      onPress={() => handleDayPress(day)}
-                      activeOpacity={0.6}
-                    >
-                      <Text
-                        style={[
-                          styles.calendarDayText,
-                          isToday && !isSelected && styles.calendarDayTodayText,
-                          isSelected && styles.calendarDaySelectedText,
-                        ]}
-                      >
-                        {day}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              <View style={styles.calendarFooter}>
-                <TouchableOpacity
-                  style={styles.calendarTodayBtn}
-                  onPress={handleToday}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.calendarTodayText}>Today</Text>
-                </TouchableOpacity>
-                <View style={styles.calendarFooterRight}>
-                  <TouchableOpacity
-                    style={styles.calendarCancelBtn}
-                    onPress={handleDateCancel}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.calendarCancelText}>Cancel</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.calendarOkBtn}
-                    onPress={handleDateOk}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.calendarOkText}>OK</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </View>
-          </TouchableOpacity>
-        </Modal>
+        <DatePickerModal
+          visible={dateModalOpen}
+          value={pickedDate}
+          onConfirm={(date) => {
+            setPickedDate(date);
+            setDateInput(formatDate(date));
+            setDateModalOpen(false);
+          }}
+          onClose={() => setDateModalOpen(false)}
+        />
 
         <TourHint where="edit" />
         <View style={styles.saveRow}>
@@ -500,117 +371,6 @@ export const styles = StyleSheet.create({
   },
   backButton: {
     padding: 4,
-  },
-  calendarCancelBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  calendarCancelText: {
-    color: C.textMedium,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  calendarContainer: {
-    backgroundColor: C.white,
-    borderRadius: 14,
-    padding: 16,
-    width: '88%',
-  },
-  calendarDayCell: {
-    alignItems: 'center',
-    borderRadius: 20,
-    height: 40,
-    justifyContent: 'center',
-    width: `${100 / 7}%`,
-  },
-  calendarDaySelected: {
-    backgroundColor: C.blue,
-  },
-  calendarDaySelectedText: {
-    color: C.white,
-    fontWeight: '700',
-  },
-  calendarDayText: {
-    color: C.textDark,
-    fontSize: 14,
-  },
-  calendarDayToday: {
-    borderColor: C.blue,
-    borderWidth: 1.5,
-  },
-  calendarDayTodayText: {
-    color: C.blue,
-    fontWeight: '700',
-  },
-  calendarFooter: {
-    alignItems: 'center',
-    borderTopColor: C.border,
-    borderTopWidth: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 12,
-    paddingTop: 12,
-  },
-  calendarFooterRight: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  calendarGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  calendarMonthYear: {
-    color: C.textDark,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  calendarNav: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  calendarNavBtn: {
-    padding: 6,
-  },
-  calendarOkBtn: {
-    backgroundColor: C.blue,
-    borderRadius: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-  },
-  calendarOkText: {
-    color: C.white,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  calendarTitle: {
-    color: C.textDark,
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 12,
-    textAlign: 'center',
-  },
-  calendarTodayBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  calendarTodayText: {
-    color: C.blue,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  calendarWeekLabel: {
-    color: C.textLight,
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    textAlign: 'center',
-    textTransform: 'uppercase',
-  },
-  calendarWeekRow: {
-    flexDirection: 'row',
-    marginBottom: 4,
   },
   categoryTrigger: {
     alignItems: 'center',
@@ -758,6 +518,29 @@ export const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     marginTop: 6,
+  },
+  repeatRow: {
+    alignItems: 'center',
+    flex: 1,
+    flexDirection: 'row',
+    gap: 6,
+  },
+  repeatStop: {
+    borderColor: C.red,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginLeft: 'auto',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  repeatStopText: {
+    color: C.red,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  repeatText: {
+    color: C.textDark,
+    fontSize: 14,
   },
   saveButton: {
     alignItems: 'center',

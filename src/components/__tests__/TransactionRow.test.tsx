@@ -103,3 +103,34 @@ describe('TransactionRow – card variant (day popup)', () => {
     expect(screen.queryByTestId('card-row-tx-1')).toBeNull();
   });
 });
+
+describe('TransactionRow — recurring tag', () => {
+  const recurringTx: Transaction = {
+    ...baseTransaction,
+    id: 'r-1',
+    recurringId: 'rule-1',
+    recurrence: 'weekly',
+  };
+
+  it.each(['default', 'card'] as const)(
+    'recurring_row_shows_repeat_tag_with_frequency (%s)',
+    (variant) => {
+      render(<TransactionRow transaction={recurringTx} variant={variant} />);
+      const tag = screen.getByTestId('recurring-tag-r-1');
+      expect(within(tag).getByText('Every week')).toBeTruthy();
+      expect(within(tag).getByText('repeat')).toBeTruthy();
+    }
+  );
+
+  it('normal_row_has_no_repeat_tag', () => {
+    render(<TransactionRow transaction={baseTransaction} variant="card" />);
+    expect(screen.queryByTestId('recurring-tag-tx-1')).toBeNull();
+  });
+
+  it('missing_recurrence_falls_back_to_monthly_label', () => {
+    render(
+      <TransactionRow transaction={{ ...recurringTx, recurrence: undefined }} variant="card" />
+    );
+    expect(screen.getByText('Every month')).toBeTruthy();
+  });
+});

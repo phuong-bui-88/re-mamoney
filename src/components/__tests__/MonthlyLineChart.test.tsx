@@ -100,6 +100,30 @@ describe('MonthlyLineChart', () => {
     expect(onMonthSelect).toHaveBeenCalledWith(2);
   });
 
+  it('tapping_active_point_calls_onActiveMonthPress', () => {
+    seed([tx({ amount: 500000, date: new Date(2026, 6, 10) })], 6);
+    const onMonthSelect = jest.fn();
+    const onActiveMonthPress = jest.fn();
+    render(
+      <MonthlyLineChart onMonthSelect={onMonthSelect} onActiveMonthPress={onActiveMonthPress} />
+    );
+    fireEvent.press(screen.getByTestId('line-month-6'));
+    expect(onActiveMonthPress).toHaveBeenCalledWith(6);
+    expect(onMonthSelect).not.toHaveBeenCalled();
+  });
+
+  it('tapping_other_point_selects_without_navigating', () => {
+    seed([tx({ amount: 500000, date: new Date(2026, 2, 10) })], 6);
+    const onMonthSelect = jest.fn();
+    const onActiveMonthPress = jest.fn();
+    render(
+      <MonthlyLineChart onMonthSelect={onMonthSelect} onActiveMonthPress={onActiveMonthPress} />
+    );
+    fireEvent.press(screen.getByTestId('line-month-2'));
+    expect(onMonthSelect).toHaveBeenCalledWith(2);
+    expect(onActiveMonthPress).not.toHaveBeenCalled();
+  });
+
   it('formats negative ticks and picks round steps', () => {
     expect(formatTick(0)).toBe('0');
     expect(formatTick(200000)).toBe('200k');

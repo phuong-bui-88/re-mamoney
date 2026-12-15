@@ -72,15 +72,18 @@ export default function MonthCalendar({
     return result;
   }, [month, year]);
 
-  const dailyNet = useMemo(() => {
+  // Net per day, and the days that have a recurring copy (marked with a corner ⟳).
+  const { dailyNet, recurringDays } = useMemo(() => {
     const map = new Map<number, number>();
+    const recurring = new Set<number>();
     for (const t of transactions) {
       const d = t.date instanceof Date ? t.date : new Date(t.date);
       if (d.getFullYear() !== year || d.getMonth() !== month) continue;
       const day = d.getDate();
       map.set(day, (map.get(day) ?? 0) + (t.type === 'income' ? t.amount : -t.amount));
+      if (t.recurringId) recurring.add(day);
     }
-    return map;
+    return { dailyNet: map, recurringDays: recurring };
   }, [transactions, month, year]);
 
   const today = new Date();
@@ -209,6 +212,7 @@ export default function MonthCalendar({
                 const isSelected = day === selectedDay;
                 const isToday = day === todayDay;
                 const net = dailyNet.get(day);
+                const hasRecurring = recurringDays.has(day);
                 return (
                   <View key={day} style={styles.cell}>
                     <TouchableOpacity
@@ -219,6 +223,7 @@ export default function MonthCalendar({
                         onDayPress(isSelected ? null : day);
                       }}
                       testID={`day-${day}`}
+                      accessibilityLabel={hasRecurring ? `${day}, has recurring` : `${day}`}
                     >
                       <View
                         style={[
@@ -229,6 +234,11 @@ export default function MonthCalendar({
                         ]}
                         testID={`day-pill-${day}`}
                       >
+                        {hasRecurring && (
+                          <View style={styles.recurringMark} testID={`day-recurring-${day}`}>
+                            <Ionicons name="repeat" size={12} color={C.blue} />
+                          </View>
+                        )}
                         <View
                           style={[
                             styles.dayNumberWrap,
@@ -356,6 +366,7 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingHorizontal: 4,
     paddingVertical: 3,
+    position: 'relative',
     width: '92%',
   },
   dayText: {
@@ -464,6 +475,17 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     marginBottom: 12,
     textAlign: 'center',
+  },
+  recurringMark: {
+    alignItems: 'center',
+    backgroundColor: C.white,
+    borderRadius: 8,
+    height: 16,
+    justifyContent: 'center',
+    position: 'absolute',
+    right: 2,
+    top: 2,
+    width: 16,
   },
   selectedText: {
     color: C.white,

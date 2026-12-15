@@ -5,6 +5,7 @@ import { C } from '@theme/index';
 import { useTransactionStore } from '@store/index';
 import { useAuthStore } from '@store/index';
 import firebaseService from '@services/firebase';
+import { generateDueRecurring } from '@services/recurring';
 import {
   CategoryChart,
   PeriodFilter,
@@ -48,7 +49,18 @@ export default function HomeScreen(): React.ReactElement {
         useTransactionStore.getState().setAllTransactions(transactions);
       }
     );
-    return unsubscribe;
+    // Copies of disabled recurring rules stay saved but are hidden from lists and totals.
+    const unsubscribeRules = firebaseService.subscribeToRecurringRules(selectedUser.id, (rules) => {
+      useTransactionStore
+        .getState()
+        .setHiddenRuleIds(rules.filter((r) => !r.active).map((r) => r.id));
+    });
+    // Missed recurring occurrences are written to Firestore; the listener above shows them.
+    generateDueRecurring(selectedUser.id);
+    return () => {
+      unsubscribe();
+      unsubscribeRules();
+    };
   }, [selectedUser]);
 
   useEffect(() => {
@@ -68,6 +80,10 @@ export default function HomeScreen(): React.ReactElement {
 
   const handleAddTransaction = useCallback(() => {
     navigation.navigate('AddTransaction' as never);
+  }, [navigation]);
+
+  const handleActiveMonthPress = useCallback(() => {
+    navigation.navigate('Transactions' as never);
   }, [navigation]);
 
   const handleInfo = useCallback(() => {
@@ -106,9 +122,17 @@ export default function HomeScreen(): React.ReactElement {
         />
 
         {chartMode === 'bar' ? (
-          <MonthlyChart onMonthSelect={setSelectedMonth} onInfoPress={handleMonthlyInfo} />
+          <MonthlyChart
+            onMonthSelect={setSelectedMonth}
+            onActiveMonthPress={handleActiveMonthPress}
+            onInfoPress={handleMonthlyInfo}
+          />
         ) : (
-          <MonthlyLineChart onMonthSelect={setSelectedMonth} onInfoPress={handleMonthlyInfo} />
+          <MonthlyLineChart
+            onMonthSelect={setSelectedMonth}
+            onActiveMonthPress={handleActiveMonthPress}
+            onInfoPress={handleMonthlyInfo}
+          />
         )}
 
         <StatisticsCard

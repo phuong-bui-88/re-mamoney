@@ -7,6 +7,8 @@ interface ScreenHeaderProps {
   icon: React.ComponentProps<typeof Ionicons>['name'];
   title: string;
   testID?: string;
+  /** Optional action at the end of the row, e.g. a Select button. */
+  right?: React.ReactNode;
 }
 
 /** Page title with a mint icon tile, drawn inside the screen instead of the nav header. */
@@ -14,6 +16,7 @@ export default function ScreenHeader({
   icon,
   title,
   testID,
+  right,
 }: ScreenHeaderProps): React.ReactElement {
   return (
     <View style={styles.header} testID={testID}>
@@ -21,6 +24,7 @@ export default function ScreenHeader({
         <Ionicons name={icon} size={24} color={C.primary} />
       </View>
       <Text style={styles.title}>{title}</Text>
+      {right != null && <View style={styles.right}>{right}</View>}
     </View>
   );
 }
@@ -41,6 +45,9 @@ const styles = StyleSheet.create({
     height: 44,
     justifyContent: 'center',
     width: 44,
+  },
+  right: {
+    marginLeft: 'auto',
   },
   title: {
     color: C.textDark,

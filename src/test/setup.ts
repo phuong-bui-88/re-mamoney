@@ -19,6 +19,18 @@ jest.mock('@services/firebase', () => ({
     deleteTransaction: jest.fn(),
     getTransactions: jest.fn(() => Promise.resolve([])),
     subscribeToTransactions: jest.fn(() => jest.fn()),
+    setTransaction: jest.fn(() => Promise.resolve()),
+    addRecurringRule: jest.fn((rule) =>
+      Promise.resolve({ ...rule, id: 'rule-1', createdAt: new Date() })
+    ),
+    getRecurringRules: jest.fn(() => Promise.resolve([])),
+    getRecurringRule: jest.fn(() => Promise.resolve(null)),
+    getRecurringCopyIds: jest.fn(() => Promise.resolve([])),
+    setTransactions: jest.fn(() => Promise.resolve()),
+    deleteTransactions: jest.fn(() => Promise.resolve()),
+    updateRecurringRule: jest.fn(() => Promise.resolve()),
+    deleteRecurringRule: jest.fn(() => Promise.resolve()),
+    subscribeToRecurringRules: jest.fn(() => jest.fn()),
     addChatMessage: jest.fn(),
     subscribeToChatMessages: jest.fn(),
   },

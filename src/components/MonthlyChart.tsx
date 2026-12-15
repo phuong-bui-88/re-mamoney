@@ -56,11 +56,14 @@ const monthAtOffset = (offset: number): number => {
 
 interface MonthlyChartProps {
   onMonthSelect?: (month: number) => void;
+  /** Tapping the month that is already active (e.g. to open its calendar). */
+  onActiveMonthPress?: (month: number) => void;
   onInfoPress?: () => void;
 }
 
 export default function MonthlyChart({
   onMonthSelect,
+  onActiveMonthPress,
   onInfoPress,
 }: MonthlyChartProps): React.ReactElement {
   const { allTransactions, selectedYear, selectedMonth } = useTransactionStore();
@@ -140,7 +143,7 @@ export default function MonthlyChart({
 
   const handleBarPress = (month: number) => {
     if (activeMonth === month) {
-      setActiveMonth(null);
+      onActiveMonthPress?.(month);
     } else {
       setActiveMonth(month);
       onMonthSelect?.(month);
@@ -341,6 +344,7 @@ export default function MonthlyChart({
                 return (
                   <Pressable
                     key={`tap-${monthIndex}`}
+                    testID={`bar-month-${monthIndex}`}
                     style={[
                       styles.tapOverlay,
                       { left: getCenterX(monthIndex) - SLOT_WIDTH / 2, width: SLOT_WIDTH },

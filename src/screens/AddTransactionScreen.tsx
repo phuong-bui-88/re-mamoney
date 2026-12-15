@@ -46,6 +46,7 @@ interface FeedItem {
   date?: Date;
   userText?: string;
   errorMessage?: string;
+  recurringId?: string;
 }
 
 /** Force the user-chosen type onto a parsed transaction; income needs an income category. */
@@ -104,6 +105,7 @@ export default function AddTransactionScreen(): React.ReactElement {
         category: tx.category,
         date: tx.date,
         userText: tx.userText,
+        recurringId: tx.recurringId,
       }));
     setFeed(items);
   }, [allTransactions]);
@@ -204,9 +206,16 @@ export default function AddTransactionScreen(): React.ReactElement {
     useTransactionStore.getState().deleteTransaction(id);
   }, []);
 
+  // Empty input: the clipboard becomes the text. Otherwise it is added on a new line, so what was
+  // typed is kept (each line is read as its own transaction).
   const handlePaste = useCallback(async () => {
     const text = await Clipboard.getStringAsync();
-    if (text) setInputText(text);
+    if (!text) return;
+    setInputText((prev) => {
+      const typed = prev.replace(/\s+$/, '');
+      return typed ? `${typed}\n${text}` : text;
+    });
+    inputRef.current?.focus();
   }, []);
 
   const handleSend = async () => {
@@ -345,6 +354,12 @@ export default function AddTransactionScreen(): React.ReactElement {
                     {label}
                     {' | '}
                     {item.date ? formatDate(item.date) : ''}
+                    {item.recurringId ? ' ' : ''}
+                    {item.recurringId && (
+                      <Text testID={`recurring-badge-${item.id}`}>
+                        <Ionicons name="repeat" size={11} color={C.textLight} />
+                      </Text>
+                    )}
                   </Text>
                 </View>
               </View>
@@ -485,15 +500,24 @@ export default function AddTransactionScreen(): React.ReactElement {
                   />
                 </TouchableOpacity>
               </View>
-              {!inputText.trim() && !isLoading && (
+              {/* Always shown; keeps the input focused so the keyboard stays open while typing. */}
+              <View
+                testID="tx-paste-wrap"
+                style={isLoading && styles.pasteButtonDisabled}
+                {...keepInputFocusProps}
+              >
                 <TouchableOpacity
+                  testID="tx-paste"
                   onPress={handlePaste}
+                  disabled={isLoading}
                   style={styles.pasteButton}
+                  accessibilityRole="button"
                   accessibilityLabel="Paste from clipboard"
+                  accessibilityState={{ disabled: isLoading }}
                 >
                   <Ionicons name="clipboard-outline" size={18} color={C.textLight} />
                 </TouchableOpacity>
-              )}
+              </View>
             </View>
           </View>
           <View style={styles.inputRow}>
@@ -621,6 +645,9 @@ export const styles = StyleSheet.create({
   },
   pasteButton: {
     padding: 4,
+  },
+  pasteButtonDisabled: {
+    opacity: 0.4,
   },
   scrollArea: {
     flex: 1,
