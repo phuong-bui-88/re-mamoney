@@ -4,6 +4,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Switch } from 'react-native';
 import ScreenBackground from '@components/ScreenBackground';
 import ScreenHeader from '@components/ScreenHeader';
+import FloatingActionButton from '@components/FloatingActionButton';
 import { cardStyles } from '@styles/index';
 import { useAuthStore } from '@store/index';
 import { useTourStore } from '@store/tourStore';
@@ -80,16 +81,6 @@ const styles = StyleSheet.create({
   },
   lastItem: {
     borderBottomWidth: 0,
-  },
-  quickAction: {
-    alignItems: 'center',
-    flexDirection: 'row',
-  },
-  quickActionLabel: {
-    color: C.textDark,
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '700',
   },
   scroll: {
     flex: 1,
@@ -211,20 +202,6 @@ export default function SettingsScreen(): React.ReactElement {
         </View>
 
         <View style={[cardStyles.card, styles.section]}>
-          <TouchableOpacity
-            style={styles.quickAction}
-            onPress={handleAddTransaction}
-            activeOpacity={0.7}
-          >
-            <View style={styles.tile}>
-              <Ionicons name="add" size={24} color={C.primary} />
-            </View>
-            <Text style={styles.quickActionLabel}>Add Transaction</Text>
-            <Ionicons name="chevron-forward" size={18} color={C.textLight} />
-          </TouchableOpacity>
-        </View>
-
-        <View style={[cardStyles.card, styles.section]}>
           <SectionTitle icon="compass" title="Guided tour" />
           <View style={[styles.item, styles.itemCentered]}>
             <Text style={styles.label}>Show tour on every login</Text>
@@ -296,6 +273,8 @@ export default function SettingsScreen(): React.ReactElement {
           <Text style={styles.signOutText}>Sign Out</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      <FloatingActionButton onPress={handleAddTransaction} testID="add-transaction-fab" />
     </View>
   );
 }

@@ -15,6 +15,14 @@ jest.mock('@services/recurring', () => ({
   generateDueRecurring: jest.fn(() => Promise.resolve(0)),
 }));
 
+jest.mock('@react-navigation/native', () => {
+  const mockNavigate = jest.fn();
+  return {
+    useNavigation: () => ({ navigate: mockNavigate }),
+    __mockNavigate: mockNavigate,
+  };
+});
+
 const d = (y: number, m: number, day: number): Date => new Date(y, m - 1, day);
 
 /** Copies written by the batched sync write, in order. */
@@ -102,6 +110,13 @@ describe('RecurringScreen', () => {
     render(<RecurringScreen />);
     fireEvent.press(screen.getByTestId('recurring-add'));
     expect(screen.getByText('New recurring')).toBeTruthy();
+  });
+
+  it('floating_add_button_navigates_to_AddTransaction', () => {
+    const { __mockNavigate: mockNavigate } = jest.requireMock('@react-navigation/native');
+    render(<RecurringScreen />);
+    fireEvent.press(screen.getByTestId('add-transaction-fab'));
+    expect(mockNavigate).toHaveBeenCalledWith('AddTransaction');
   });
 
   it('tapping_a_card_opens_it_for_editing', () => {

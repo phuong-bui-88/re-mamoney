@@ -9,6 +9,7 @@ import type { Transaction } from '@/types';
 import {
   MonthCalendar,
   DayTransactionsModal,
+  FloatingActionButton,
   ScreenBackground,
   ScreenHeader,
   NetTotalCard,
@@ -98,6 +99,10 @@ export default function TransactionListScreen(): React.ReactElement {
     [setSelectedYear, closePopup]
   );
 
+  const handleAddTransaction = useCallback(() => {
+    navigation.navigate('AddTransaction' as never);
+  }, [navigation]);
+
   const handlePopupTransactionPress = useCallback(
     (transaction: Transaction) => {
       useTourStore.getState().notify('edit-opened', transaction.id);
@@ -141,6 +146,8 @@ export default function TransactionListScreen(): React.ReactElement {
         onClose={closePopup}
         onTransactionPress={handlePopupTransactionPress}
       />
+
+      <FloatingActionButton onPress={handleAddTransaction} testID="add-transaction-fab" />
     </View>
   );
 }

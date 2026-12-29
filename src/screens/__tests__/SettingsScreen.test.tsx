@@ -104,18 +104,17 @@ describe('SettingsScreen – device accounts', () => {
 });
 
 describe('SettingsScreen – quick actions', () => {
-  it('renders the Add Transaction quick action', () => {
+  it('does not render the Add Transaction quick action', () => {
     render(<SettingsScreen />);
 
-    expect(screen.getByText('Add Transaction')).toBeTruthy();
+    expect(screen.queryByText('Add Transaction')).toBeNull();
   });
 
-  it('navigates to AddTransaction when Add Transaction is tapped', () => {
+  it('navigates to AddTransaction when the floating add button is pressed', () => {
     render(<SettingsScreen />);
 
-    fireEvent.press(screen.getByText('Add Transaction'));
+    fireEvent.press(screen.getByTestId('add-transaction-fab'));
 
-    expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith('AddTransaction');
   });
 });
@@ -143,14 +142,6 @@ describe('SettingsScreen h1 style', () => {
     const style = StyleSheet.flatten(screen.getByTestId('sign-out-button').props.style);
     expect(style.borderRadius).toBeGreaterThanOrEqual(16);
     expect(style.marginHorizontal).toBe(16);
-  });
-
-  it('add transaction quick action still navigates', () => {
-    render(<SettingsScreen />);
-
-    fireEvent.press(screen.getByText('Add Transaction'));
-
-    expect(mockNavigate).toHaveBeenCalledWith('AddTransaction');
   });
 });
 

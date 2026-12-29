@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import FloatingActionButton from '../FloatingActionButton';
 
 describe('FloatingActionButton', () => {
@@ -24,5 +24,10 @@ describe('FloatingActionButton', () => {
     const { toJSON } = render(<FloatingActionButton onPress={() => {}} bottom={undefined} />);
     const tree = JSON.parse(JSON.stringify(toJSON()));
     expect(tree.props.style).toEqual(expect.objectContaining({ bottom: 24 }));
+  });
+
+  it('passes testID to the touchable', () => {
+    render(<FloatingActionButton onPress={() => {}} testID="add-transaction-fab" />);
+    expect(screen.getByTestId('add-transaction-fab')).toBeTruthy();
   });
 });

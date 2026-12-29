@@ -10,17 +10,20 @@ const C = {
 interface FloatingActionButtonProps {
   onPress?: () => void;
   bottom?: number;
+  testID?: string;
 }
 
 export default function FloatingActionButton({
   onPress,
   bottom,
+  testID,
 }: FloatingActionButtonProps): React.ReactElement {
   return (
     <TouchableOpacity
       style={[styles.fab, bottom != null && { bottom }]}
       onPress={onPress}
       activeOpacity={0.8}
+      testID={testID}
     >
       <Ionicons name="add" size={28} color={C.white} />
     </TouchableOpacity>

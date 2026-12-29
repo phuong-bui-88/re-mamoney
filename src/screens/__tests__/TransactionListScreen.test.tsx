@@ -13,6 +13,7 @@ jest.mock('@react-navigation/native', () => {
   const mockNavigate = jest.fn();
   return {
     useNavigation: () => ({
+      navigate: mockNavigate,
       getParent: () => ({ navigate: mockNavigate }),
     }),
     useRoute: () => ({ params: {} }),
@@ -265,16 +266,32 @@ describe('TransactionListScreen', () => {
     expect(firebaseService.subscribeToTransactions).toHaveBeenCalledTimes(2);
   });
 
-  it('renders calendar and day popup, without floating add / scroll-to-top buttons', () => {
+  it('renders calendar, day popup and floating add button, without scroll-to-top', () => {
     (firebaseService.subscribeToTransactions as jest.Mock).mockReturnValue(jest.fn());
 
     render(<TransactionListScreen />);
 
     const mocks = jest.requireMock('@components/index');
     expect(mocks.MonthCalendar).toHaveBeenCalled();
-    expect(mocks.FloatingActionButton).not.toHaveBeenCalled();
+    expect(mocks.FloatingActionButton).toHaveBeenCalled();
     expect(mocks.ScrollToTopButton).not.toHaveBeenCalled();
     expect(mocks.DayTransactionsModal).toHaveBeenCalled();
+  });
+
+  it('navigates to AddTransaction when the floating add button is pressed', () => {
+    const { __mockNavigate: mockNavigate } = jest.requireMock('@react-navigation/native');
+    (firebaseService.subscribeToTransactions as jest.Mock).mockReturnValue(jest.fn());
+
+    render(<TransactionListScreen />);
+
+    const mocks = jest.requireMock('@components/index');
+    const fabProps =
+      mocks.FloatingActionButton.mock.calls[mocks.FloatingActionButton.mock.calls.length - 1][0];
+    expect(fabProps.testID).toBe('add-transaction-fab');
+    act(() => {
+      fabProps.onPress();
+    });
+    expect(mockNavigate).toHaveBeenCalledWith('AddTransaction');
   });
 
   it('does not render the inline transaction list', () => {

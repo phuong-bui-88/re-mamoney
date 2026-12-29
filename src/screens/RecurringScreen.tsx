@@ -1,7 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { ScreenBackground, ScreenHeader, SegmentedControl } from '@components/index';
+import { useNavigation } from '@react-navigation/native';
+import {
+  FloatingActionButton,
+  ScreenBackground,
+  ScreenHeader,
+  SegmentedControl,
+} from '@components/index';
 import RecurringFormModal from '@components/RecurringFormModal';
 import firebaseService from '@services/firebase';
 import { deleteRules, setRuleActive, setRulesActive } from '@services/recurring';
@@ -38,6 +44,7 @@ const failMessage = (failed: number, verb: string): string =>
 
 export default function RecurringScreen(): React.ReactElement {
   const { selectedUser } = useAuthStore();
+  const navigation = useNavigation();
   const [rules, setRules] = useState<RecurringRule[]>([]);
   const [filter, setFilter] = useState<Filter>('all');
   const [formOpen, setFormOpen] = useState(false);
@@ -88,6 +95,10 @@ export default function RecurringScreen(): React.ReactElement {
   const openNew = (): void => {
     setEditing(null);
     setFormOpen(true);
+  };
+
+  const handleAddTransaction = (): void => {
+    navigation.navigate('AddTransaction' as never);
   };
 
   const openEdit = (rule: RecurringRule): void => {
@@ -375,6 +386,8 @@ export default function RecurringScreen(): React.ReactElement {
           onClose={() => setFormOpen(false)}
         />
       )}
+
+      <FloatingActionButton onPress={handleAddTransaction} testID="add-transaction-fab" />
     </View>
   );
 }
