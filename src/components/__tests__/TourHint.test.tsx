@@ -29,7 +29,18 @@ describe('TourHint', () => {
       'MANAGE TRANSACTIONS · STEP 1 / 6'
     );
     expect(screen.getByTestId('tour-hint-text').props.children).toBe(
-      'Create: tap Add to add a transaction to this day.'
+      'Create: tap Add to open the Add Transaction screen.'
+    );
+  });
+
+  it('shows the step on the Add screen place', () => {
+    useTourStore.setState({ step: 1 });
+    render(<TourHint where="add" />);
+    expect(screen.getByTestId('tour-hint-step').props.children).toBe(
+      'MANAGE TRANSACTIONS · STEP 2 / 6'
+    );
+    expect(screen.getByTestId('tour-hint-text').props.children).toBe(
+      'Type what you spent or earned, the way you would say it, then tap Send.'
     );
   });
 

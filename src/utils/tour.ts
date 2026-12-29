@@ -16,8 +16,8 @@ export type TourEvent =
   | 'transaction-updated'
   | 'transaction-deleted';
 
-/** Where a step's instruction is drawn: the tab card, inside the day window, or on the Edit screen. */
-export type TourPlace = 'screen' | 'day-modal' | 'edit';
+/** Where a step's instruction is drawn: the tab card, inside the day window, on the Add or Edit screen. */
+export type TourPlace = 'screen' | 'day-modal' | 'add' | 'edit';
 
 export interface TourStep {
   tab: TourTab;
@@ -65,9 +65,9 @@ export const TOUR_STEPS: TourStep[] = [
 export const TRANSACTION_TOUR_STEPS: TourStep[] = [
   {
     tab: 'Transactions',
-    text: 'Create: tap Add to add a transaction to this day.',
+    text: 'Create: tap Add to open the Add Transaction screen.',
     closedText: 'Create: tap any day on the calendar.',
-    hint: 'The transaction is saved on the day you open.',
+    hint: 'Type it the way you would say it — it is saved on the day you opened.',
     where: 'day-modal',
     waitFor: 'add-opened',
   },
@@ -75,9 +75,9 @@ export const TRANSACTION_TOUR_STEPS: TourStep[] = [
     tab: 'Transactions',
     text: 'Type what you spent or earned, the way you would say it, then tap Send.',
     hint: 'You can also paste a message from your bank with the clipboard button.',
-    where: 'day-modal',
+    where: 'add',
     waitFor: 'transaction-added',
-    backTo: { on: 'day-closed', step: 0 },
+    backTo: { on: 'day-opened', step: 0 },
   },
   {
     tab: 'Transactions',

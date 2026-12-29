@@ -1,14 +1,13 @@
 import { AITransaction } from '@/types';
 
-const TODAY_DDMMYYYY = (() => {
-  const d = new Date();
-  const dd = String(d.getDate()).padStart(2, '0');
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const yyyy = d.getFullYear();
+function formatToday(today: Date): string {
+  const dd = String(today.getDate()).padStart(2, '0');
+  const mm = String(today.getMonth() + 1).padStart(2, '0');
+  const yyyy = today.getFullYear();
   return `${dd}-${mm}-${yyyy}`;
-})();
+}
 
-export function parseLocalTransactions(input: string): AITransaction[] {
+export function parseLocalTransactions(input: string, today: Date = new Date()): AITransaction[] {
   const normalized = input.replace(/,/g, ' ').trim();
   // number + OPTIONAL suffix; dotted thousands ("150.000") are matched first
   const amountTokenRe =
@@ -66,7 +65,7 @@ export function parseLocalTransactions(input: string): AITransaction[] {
       amount: Math.round(amount),
       category: 'food',
       type: 'expense',
-      date: TODAY_DDMMYYYY,
+      date: formatToday(today),
     });
   }
 

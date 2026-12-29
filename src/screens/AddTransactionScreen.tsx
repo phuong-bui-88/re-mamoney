@@ -14,8 +14,9 @@ import {
 } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import * as Clipboard from 'expo-clipboard';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTransactionStore, useAuthStore } from '@store/index';
+import { useTourStore } from '@store/tourStore';
 import { parseTransactionMessage } from '@services/aiTransactionParser';
 import { parseLocalTransactions } from '@utils/localTransactionParser';
 import firebaseService from '@services/firebase';
@@ -33,6 +34,7 @@ import type { TransactionType } from '@/types';
 import { C } from '@theme/colors';
 import { transItemStyles } from '@styles/index';
 import { useWebKeyboard } from '@utils/useWebKeyboard';
+import TourHint from '@components/TourHint';
 import { keepInputFocusProps } from '@utils/keepInputFocus';
 import { getCardWindow, findMatchingLineIndices, RawLinesWindow } from '@utils/rawLinesWindow';
 
@@ -80,6 +82,9 @@ export default function AddTransactionScreen(): React.ReactElement {
   const prevLoading = useRef(isLoading);
   const feedIdCounter = useRef(0);
   const navigation = useNavigation();
+  const route = useRoute();
+  const routeDate = (route.params as { date?: string } | undefined)?.date;
+  const defaultDate = routeDate ? new Date(routeDate) : null;
   const { keyboardOpen } = useWebKeyboard();
 
   const { selectedUser } = useAuthStore();
@@ -227,7 +232,7 @@ export default function AddTransactionScreen(): React.ReactElement {
     setIsLoading(true);
 
     try {
-      const localTx = parseLocalTransactions(text);
+      const localTx = parseLocalTransactions(text, defaultDate ?? new Date());
       let txsToSave: Array<{
         type: 'income' | 'expense';
         amount: number;
@@ -245,7 +250,7 @@ export default function AddTransactionScreen(): React.ReactElement {
               amount: tx.amount,
               category: tx.category,
               description: tx.description,
-              date: parseDate(tx.date) || new Date(),
+              date: parseDate(tx.date) || defaultDate || new Date(),
               userText: text,
             },
             txType
@@ -261,7 +266,7 @@ export default function AddTransactionScreen(): React.ReactElement {
                 amount: tx.amount,
                 category: tx.category,
                 description: tx.description,
-                date: parseDate(tx.date) || new Date(),
+                date: parseDate(tx.date) || defaultDate || new Date(),
                 userText: text,
               },
               txType
@@ -282,13 +287,15 @@ export default function AddTransactionScreen(): React.ReactElement {
       }
 
       let savedAny = false;
+      let firstSavedId: string | null = null;
       for (const tx of txsToSave) {
         try {
-          await firebaseService.addTransaction({
+          const saved = await firebaseService.addTransaction({
             userId: selectedUser.id,
             ...tx,
           });
           savedAny = true;
+          firstSavedId ??= saved.id;
         } catch {
           const errItem: FeedItem = {
             id: (++feedIdCounter.current).toString(),
@@ -301,6 +308,9 @@ export default function AddTransactionScreen(): React.ReactElement {
       }
 
       if (savedAny) {
+        if (firstSavedId) {
+          useTourStore.getState().notify('transaction-added', firstSavedId);
+        }
         const now = new Date();
         useTransactionStore.getState().setSelectedMonth(now.getMonth());
         useTransactionStore.getState().setSelectedYear(now.getFullYear());
@@ -463,6 +473,7 @@ export default function AddTransactionScreen(): React.ReactElement {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.scrollContent}
         >
+          <TourHint where="add" />
           {segments.map(renderSegment)}
 
           {isLoading && (

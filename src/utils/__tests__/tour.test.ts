@@ -81,7 +81,7 @@ describe('tour storage', () => {
     ]);
     expect(TRANSACTION_TOUR_STEPS.map((s) => s.where ?? 'screen')).toEqual([
       'day-modal',
-      'day-modal',
+      'add',
       'day-modal',
       'edit',
       'day-modal',
@@ -96,8 +96,8 @@ describe('tour storage', () => {
     expect(allText.join(' ')).not.toMatch(/"|\d+k\b/);
   });
 
-  it('cancelling goes back: closing the day while typing, or leaving Edit without saving', () => {
-    expect(TRANSACTION_TOUR_STEPS[1].backTo).toEqual({ on: 'day-closed', step: 0 });
+  it('cancelling goes back: reopening a day before adding, or leaving Edit without saving', () => {
+    expect(TRANSACTION_TOUR_STEPS[1].backTo).toEqual({ on: 'day-opened', step: 0 });
     expect(TRANSACTION_TOUR_STEPS[3].backTo).toEqual({ on: 'edit-closed', step: 2 });
   });
 

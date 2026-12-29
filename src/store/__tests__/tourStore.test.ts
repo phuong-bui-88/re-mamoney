@@ -143,9 +143,9 @@ describe('useTourStore', () => {
       expect(useTourStore.getState()).toMatchObject({ step: 2, targetId: 'tx-1' });
     });
 
-    it('closing the day window while typing goes back to step 1', () => {
+    it('reopening a day before adding goes back to the Create step', () => {
       useTourStore.setState({ active: true, tour: 'transactions', step: 1 });
-      notify('day-closed');
+      notify('day-opened');
       expect(useTourStore.getState().step).toBe(0);
     });
 

@@ -6,7 +6,9 @@ import AddTransactionScreen, {
   INPUT_MAX_HEIGHT,
 } from '@screens/AddTransactionScreen';
 import { useAuthStore, useTransactionStore } from '@store/index';
+import { useTourStore } from '@store/tourStore';
 import { parseTransactionMessage } from '@services/aiTransactionParser';
+import { parseDate } from '@utils/dateParser';
 import firebaseService from '@services/firebase';
 import * as Clipboard from 'expo-clipboard';
 import { StyleSheet } from 'react-native';
@@ -41,9 +43,14 @@ jest.mock('@utils/currency', () => ({
 
 jest.mock('@react-navigation/native', () => {
   const mockNavigate = jest.fn();
+  const state = { params: {} as Record<string, unknown> };
   return {
     useNavigation: () => ({ navigate: mockNavigate }),
+    useRoute: () => ({ params: state.params }),
     __mockNavigate: mockNavigate,
+    __setRouteParams: (p: Record<string, unknown>) => {
+      state.params = p;
+    },
   };
 });
 
@@ -58,6 +65,7 @@ jest.mock('@utils/categories', () => ({
 beforeEach(() => {
   jest.clearAllTimers();
   jest.clearAllMocks();
+  jest.requireMock('@react-navigation/native').__setRouteParams({});
 
   (firebaseService.addTransaction as jest.Mock).mockResolvedValue({
     id: 'tx-1',
@@ -1768,5 +1776,121 @@ describe('Recurring (moved to its own tab)', () => {
     render(<AddTransactionScreen />);
     expect(screen.getByTestId('recurring-badge-r1')).toBeTruthy();
     expect(screen.queryByTestId('recurring-badge-n1')).toBeNull();
+  });
+});
+
+describe('AddTransactionScreen - route date and tour notify', () => {
+  const sendText = async (text: string): Promise<void> => {
+    render(<AddTransactionScreen />);
+    const input = screen.getByPlaceholderText('What did you spend?');
+    await act(async () => {
+      fireEvent.changeText(input, text);
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByText('Send'));
+    });
+  };
+
+  it('uses the route date as fallback when the parsed transaction has no date', async () => {
+    jest
+      .requireMock('@react-navigation/native')
+      .__setRouteParams({ date: '2026-07-10T00:00:00.000Z' });
+    // No local amount token → remote parser path; no date on the tx → route date wins.
+    (parseDate as jest.Mock).mockReturnValue(null);
+    (parseTransactionMessage as jest.Mock).mockResolvedValue({
+      transactions: [{ type: 'expense', amount: 30000, category: 'food', description: 'Coffee' }],
+      followUpQuestion: null,
+    });
+
+    await sendText('unparseable words');
+
+    await waitFor(() => expect(firebaseService.addTransaction).toHaveBeenCalled());
+    const saved = (firebaseService.addTransaction as jest.Mock).mock.calls[0][0];
+    expect(saved.date).toEqual(new Date('2026-07-10T00:00:00.000Z'));
+  });
+
+  it('keeps an explicit parsed date over the route date', async () => {
+    jest
+      .requireMock('@react-navigation/native')
+      .__setRouteParams({ date: '2026-07-10T00:00:00.000Z' });
+    (parseDate as jest.Mock).mockImplementation((d?: string) => (d ? new Date(d) : null));
+    (parseTransactionMessage as jest.Mock).mockResolvedValue({
+      transactions: [
+        {
+          type: 'expense',
+          amount: 30000,
+          category: 'food',
+          description: 'Coffee',
+          date: '2026-01-05',
+        },
+      ],
+      followUpQuestion: null,
+    });
+
+    await sendText('unparseable words');
+
+    await waitFor(() => expect(firebaseService.addTransaction).toHaveBeenCalled());
+    const saved = (firebaseService.addTransaction as jest.Mock).mock.calls[0][0];
+    expect(saved.date).toEqual(new Date('2026-01-05'));
+  });
+
+  const mockRealParseDate = (): void => {
+    (parseDate as jest.Mock).mockImplementation((d?: string) => {
+      const m = d?.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+      return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null;
+    });
+  };
+
+  it('uses the route date for locally parsed transactions (day popup Add)', async () => {
+    jest
+      .requireMock('@react-navigation/native')
+      .__setRouteParams({ date: '2026-12-25T12:00:00.000Z' });
+    mockRealParseDate();
+    // 'snack 25k' parses locally — the parser's "today" must be the popup's day.
+
+    await sendText('snack 25k');
+
+    await waitFor(() => expect(firebaseService.addTransaction).toHaveBeenCalled());
+    const saved = (firebaseService.addTransaction as jest.Mock).mock.calls[0][0];
+    expect(saved.date).toEqual(new Date(2026, 11, 25));
+  });
+
+  it('locally parsed transactions still land on today without a route date', async () => {
+    mockRealParseDate();
+
+    await sendText('snack 25k');
+
+    await waitFor(() => expect(firebaseService.addTransaction).toHaveBeenCalled());
+    const saved = (firebaseService.addTransaction as jest.Mock).mock.calls[0][0];
+    const now = new Date();
+    expect(saved.date).toEqual(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+  });
+
+  it('notifies transaction-added with the saved id for the hands-on guide', async () => {
+    useTourStore.setState({
+      active: true,
+      tour: 'transactions',
+      step: 1,
+      targetId: null,
+      dayOpen: false,
+    });
+    (parseTransactionMessage as jest.Mock).mockResolvedValue({
+      transactions: [
+        {
+          type: 'expense',
+          amount: 30000,
+          category: 'food',
+          description: 'Coffee',
+          date: '2026-01-01',
+        },
+      ],
+      followUpQuestion: null,
+    });
+
+    await sendText('Coffee 30k');
+
+    await waitFor(() => expect(useTourStore.getState().step).toBe(2));
+    expect(useTourStore.getState().targetId).toBe('tx-1');
+    useTourStore.setState({ active: false, tour: 'basics', step: 0, targetId: null });
   });
 });

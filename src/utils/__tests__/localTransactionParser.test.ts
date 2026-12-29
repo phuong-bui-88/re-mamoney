@@ -103,6 +103,17 @@ describe('parseLocalTransactions', () => {
     });
   });
 
+  it('stamps the given day instead of today (day popup Add)', () => {
+    const result = parseLocalTransactions('di choi 25k', new Date(2026, 11, 25));
+    expect(result).toHaveLength(1);
+    expect(result[0].date).toBe('25-12-2026');
+  });
+
+  it('defaults the stamped date to today', () => {
+    const result = parseLocalTransactions('coffee 30k');
+    expect(result[0].date).toBe(today);
+  });
+
   it('handles Vietnamese text in descriptions', () => {
     const result = parseLocalTransactions('phở bò 35k trà sữa 25k');
     expect(result).toHaveLength(2);

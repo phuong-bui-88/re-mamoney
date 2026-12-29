@@ -291,7 +291,50 @@ describe('TransactionListScreen', () => {
     act(() => {
       fabProps.onPress();
     });
-    expect(mockNavigate).toHaveBeenCalledWith('AddTransaction');
+    expect(mockNavigate).toHaveBeenCalledWith('AddTransaction', undefined);
+  });
+
+  it('closes the day popup and navigates to AddTransaction from the popup Add button', () => {
+    const { __mockNavigate: mockNavigate } = jest.requireMock('@react-navigation/native');
+    (firebaseService.subscribeToTransactions as jest.Mock).mockReturnValue(jest.fn());
+
+    render(<TransactionListScreen />);
+
+    act(() => {
+      lastProps('MonthCalendar').onDayPress(10);
+    });
+    expect(lastProps('DayTransactionsModal').date).toEqual(new Date(2026, 6, 10));
+    expect(typeof lastProps('DayTransactionsModal').onAddPress).toBe('function');
+
+    act(() => {
+      lastProps('DayTransactionsModal').onAddPress();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith('AddTransaction', {
+      date: new Date(2026, 6, 10).toISOString(),
+    });
+    expect(lastProps('DayTransactionsModal').date).toBeNull();
+  });
+
+  it('closes an open popup when the screen FAB is pressed', () => {
+    const { __mockNavigate: mockNavigate } = jest.requireMock('@react-navigation/native');
+    (firebaseService.subscribeToTransactions as jest.Mock).mockReturnValue(jest.fn());
+
+    render(<TransactionListScreen />);
+
+    act(() => {
+      lastProps('MonthCalendar').onDayPress(10);
+    });
+    const fabMock = jest.requireMock('@components/index').FloatingActionButton;
+    const fabProps = fabMock.mock.calls[fabMock.mock.calls.length - 1][0];
+    act(() => {
+      fabProps.onPress();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith('AddTransaction', {
+      date: new Date(2026, 6, 10).toISOString(),
+    });
+    expect(lastProps('DayTransactionsModal').date).toBeNull();
   });
 
   it('does not render the inline transaction list', () => {

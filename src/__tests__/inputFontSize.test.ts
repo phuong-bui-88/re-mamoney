@@ -14,7 +14,6 @@ import { styles as askStyles } from '@screens/AskScreen';
 import { styles as addStyles } from '@screens/AddTransactionScreen';
 import { styles as editStyles } from '@screens/EditTransactionScreen';
 import { styles as loginStyles } from '@screens/LoginScreen';
-import { styles as dayModalStyles } from '@components/DayTransactionsModal';
 import { styles as recurringFormStyles } from '@components/RecurringFormModal';
 
 // iOS Safari auto-zooms on input focus when font-size < 16px.
@@ -25,7 +24,6 @@ describe('TextInput font size (no auto-zoom on focus)', () => {
     ['AddTransactionScreen input', addStyles.input],
     ['EditTransactionScreen input', editStyles.input],
     ['LoginScreen input', loginStyles.input],
-    ['DayTransactionsModal input', dayModalStyles.input],
     ['RecurringFormModal input', recurringFormStyles.input],
   ];
 

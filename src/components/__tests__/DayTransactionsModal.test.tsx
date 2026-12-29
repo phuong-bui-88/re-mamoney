@@ -1,15 +1,11 @@
 import React from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
-import { render, screen, fireEvent, within, waitFor } from '@testing-library/react-native';
-import * as Clipboard from 'expo-clipboard';
+import { render, screen, fireEvent, within } from '@testing-library/react-native';
 import { useAuthStore } from '@store/index';
-import { parseTransactionText } from '@utils/parseTransactionText';
 import DayTransactionsModal, { formatDayTitle } from '@components/DayTransactionsModal';
 import { useTransactionStore } from '@store/index';
 import { useTourStore } from '@store/tourStore';
 import { C } from '@theme/index';
-
-jest.mock('@utils/parseTransactionText', () => ({ parseTransactionText: jest.fn() }));
 
 const tx = (overrides: Record<string, unknown> = {}) => ({
   id: 'tx-1',
@@ -77,13 +73,12 @@ describe('DayTransactionsModal', () => {
     expect(tint()).toBe(C.incomeLight);
   });
 
-  it('shows a big "Add" button that is replaced by the input while adding', () => {
+  it('shows a big "Add" button that stays after pressing', () => {
     render(<DayTransactionsModal date={new Date(2026, 6, 10)} onClose={jest.fn()} />);
     const add = screen.getByTestId('day-modal-add');
     expect(within(add).getByText('Add')).toBeTruthy();
     fireEvent.press(add);
-    expect(screen.getByTestId('day-modal-input')).toBeTruthy();
-    expect(screen.queryByTestId('day-modal-add')).toBeNull();
+    expect(screen.getByTestId('day-modal-add')).toBeTruthy();
   });
 
   it('shows the net total label and amount on one line', () => {
@@ -166,193 +161,23 @@ describe('DayTransactionsModal', () => {
     expect(onTransactionPress).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
   });
 
-  describe('add transaction', () => {
-    const day = new Date(2026, 6, 10);
-    const open = () => {
-      render(<DayTransactionsModal date={day} onClose={jest.fn()} />);
-      fireEvent.press(screen.getByTestId('day-modal-add'));
-    };
+  it('Add button calls onAddPress and opens no inline input', () => {
+    const onAddPress = jest.fn();
+    render(
+      <DayTransactionsModal
+        date={new Date(2026, 6, 10)}
+        onClose={jest.fn()}
+        onAddPress={onAddPress}
+      />
+    );
 
-    beforeEach(() => {
-      jest.clearAllMocks();
-      useAuthStore.setState({ selectedUser: { id: 'user-1' } } as never);
-    });
+    fireEvent.press(screen.getByTestId('day-modal-add'));
 
-    it('hides the input until add is pressed', () => {
-      render(<DayTransactionsModal date={day} onClose={jest.fn()} />);
-      expect(screen.getByTestId('day-modal-add')).toBeTruthy();
-      expect(screen.queryByTestId('day-modal-input')).toBeNull();
-    });
-
-    it('drops the card to the bottom near the keyboard when add is pressed', () => {
-      open();
-      expect(screen.getByTestId('day-modal-input')).toBeTruthy();
-      const overlayStyle = StyleSheet.flatten(screen.getByTestId('day-modal-overlay').props.style);
-      expect(overlayStyle.justifyContent).toBe('flex-end');
-    });
-
-    it('paste fills the input from clipboard', async () => {
-      (Clipboard.getStringAsync as jest.Mock).mockResolvedValue('Coffee 30k');
-      open();
-      fireEvent.press(screen.getByTestId('day-modal-paste'));
-      await waitFor(() =>
-        expect(screen.getByTestId('day-modal-input').props.value).toBe('Coffee 30k')
-      );
-      expect(screen.queryByTestId('day-modal-paste')).toBeNull();
-    });
-
-    it('empty clipboard leaves input unchanged', async () => {
-      (Clipboard.getStringAsync as jest.Mock).mockResolvedValue('');
-      open();
-      fireEvent.press(screen.getByTestId('day-modal-paste'));
-      await waitFor(() => expect(Clipboard.getStringAsync).toHaveBeenCalled());
-      expect(screen.getByTestId('day-modal-input').props.value).toBe('');
-    });
-
-    it('send saves with the popup day and clears the input', async () => {
-      (parseTransactionText as jest.Mock).mockResolvedValue({
-        transactions: [{ type: 'expense', amount: 30000, category: 'food', description: 'Coffee' }],
-      });
-      const addTransaction = jest.fn().mockResolvedValue(undefined);
-      useTransactionStore.setState({ addTransaction } as never);
-      open();
-      fireEvent.changeText(screen.getByTestId('day-modal-input'), 'Coffee 30k');
-      fireEvent(screen.getByTestId('day-modal-send'), 'pressIn');
-      await waitFor(() => expect(addTransaction).toHaveBeenCalledTimes(1));
-      const saved = addTransaction.mock.calls[0][0];
-      expect(saved).toEqual(expect.objectContaining({ userId: 'user-1', amount: 30000 }));
-      expect(saved.date.getFullYear()).toBe(2026);
-      expect(saved.date.getMonth()).toBe(6);
-      expect(saved.date.getDate()).toBe(10);
-      await waitFor(() => expect(screen.getByTestId('day-modal-input').props.value).toBe(''));
-    });
-
-    it('scrolls the list to the end after a successful add, not otherwise', async () => {
-      (parseTransactionText as jest.Mock).mockResolvedValue({
-        transactions: [{ type: 'expense', amount: 30000, category: 'food', description: 'Coffee' }],
-      });
-      useTransactionStore.setState({
-        addTransaction: jest.fn().mockResolvedValue(undefined),
-      } as never);
-      const scrollSpy = jest
-        .spyOn(ScrollView.prototype as unknown as { scrollToEnd: () => void }, 'scrollToEnd')
-        .mockImplementation(() => {});
-      open();
-      const list = screen.UNSAFE_getByType(ScrollView);
-      fireEvent(list, 'contentSizeChange', 100, 200);
-      expect(scrollSpy).not.toHaveBeenCalled();
-      fireEvent.changeText(screen.getByTestId('day-modal-input'), 'Coffee 30k');
-      fireEvent(screen.getByTestId('day-modal-send'), 'pressIn');
-      await waitFor(() => expect(screen.getByTestId('day-modal-input').props.value).toBe(''));
-      fireEvent(screen.UNSAFE_getByType(ScrollView), 'contentSizeChange', 100, 260);
-      expect(scrollSpy).toHaveBeenCalledTimes(1);
-      scrollSpy.mockRestore();
-    });
-
-    it('does not scroll to the end when the save fails', async () => {
-      (parseTransactionText as jest.Mock).mockResolvedValue({
-        transactions: [{ type: 'expense', amount: 1000, category: 'food', description: 'x' }],
-      });
-      useTransactionStore.setState({
-        addTransaction: jest.fn().mockRejectedValue(new Error('boom')),
-      } as never);
-      const scrollSpy = jest
-        .spyOn(ScrollView.prototype as unknown as { scrollToEnd: () => void }, 'scrollToEnd')
-        .mockImplementation(() => {});
-      open();
-      fireEvent.changeText(screen.getByTestId('day-modal-input'), 'x 1k');
-      fireEvent(screen.getByTestId('day-modal-send'), 'pressIn');
-      await screen.findByText('Error: boom');
-      fireEvent(screen.UNSAFE_getByType(ScrollView), 'contentSizeChange', 100, 260);
-      expect(scrollSpy).not.toHaveBeenCalled();
-      scrollSpy.mockRestore();
-    });
-
-    it('saves only once when Send is pressed twice quickly', async () => {
-      (parseTransactionText as jest.Mock).mockResolvedValue({
-        transactions: [{ type: 'expense', amount: 30000, category: 'food', description: 'Coffee' }],
-      });
-      const addTransaction = jest.fn().mockResolvedValue(undefined);
-      useTransactionStore.setState({ addTransaction } as never);
-      open();
-      fireEvent.changeText(screen.getByTestId('day-modal-input'), 'Coffee 30k');
-      const send = screen.getByTestId('day-modal-send');
-      fireEvent(send, 'pressIn');
-      fireEvent(send, 'pressIn');
-      await waitFor(() => expect(addTransaction).toHaveBeenCalledTimes(1));
-      expect(parseTransactionText).toHaveBeenCalledTimes(1);
-    });
-
-    it('does nothing when Send is pressed with empty input', () => {
-      open();
-      fireEvent(screen.getByTestId('day-modal-send'), 'pressIn');
-      expect(parseTransactionText).not.toHaveBeenCalled();
-    });
-
-    it('shows a loading indicator only while saving', async () => {
-      (parseTransactionText as jest.Mock).mockResolvedValue({
-        transactions: [{ type: 'expense', amount: 30000, category: 'food', description: 'Coffee' }],
-      });
-      let resolveSave: () => void = () => {};
-      const addTransaction = jest.fn(() => new Promise<void>((resolve) => (resolveSave = resolve)));
-      useTransactionStore.setState({ addTransaction } as never);
-      open();
-      expect(screen.queryByTestId('day-modal-loading')).toBeNull();
-      fireEvent.changeText(screen.getByTestId('day-modal-input'), 'Coffee 30k');
-      fireEvent(screen.getByTestId('day-modal-send'), 'pressIn');
-      await screen.findByTestId('day-modal-loading');
-      await waitFor(() => expect(addTransaction).toHaveBeenCalled());
-      resolveSave();
-      await waitFor(() => expect(screen.getByTestId('day-modal-input').props.value).toBe(''));
-      await waitFor(() => expect(screen.queryByTestId('day-modal-loading')).toBeNull());
-    });
-
-    it('hides the loading indicator after a parse error', async () => {
-      (parseTransactionText as jest.Mock).mockResolvedValue({
-        transactions: [],
-        errorMessage: 'Could not parse',
-      });
-      open();
-      fireEvent.changeText(screen.getByTestId('day-modal-input'), 'blah');
-      fireEvent(screen.getByTestId('day-modal-send'), 'pressIn');
-      await screen.findByText('Could not parse');
-      expect(screen.queryByTestId('day-modal-loading')).toBeNull();
-    });
-
-    it('hides the loading indicator after a save failure', async () => {
-      (parseTransactionText as jest.Mock).mockResolvedValue({
-        transactions: [{ type: 'expense', amount: 1000, category: 'food', description: 'x' }],
-      });
-      useTransactionStore.setState({
-        addTransaction: jest.fn().mockRejectedValue(new Error('boom')),
-      } as never);
-      open();
-      fireEvent.changeText(screen.getByTestId('day-modal-input'), 'x 1k');
-      fireEvent(screen.getByTestId('day-modal-send'), 'pressIn');
-      await screen.findByText('Error: boom');
-      expect(screen.queryByTestId('day-modal-loading')).toBeNull();
-    });
-
-    it('shows an error and does not save when text is unparseable', async () => {
-      (parseTransactionText as jest.Mock).mockResolvedValue({
-        transactions: [],
-        errorMessage: 'Could not parse',
-      });
-      const addTransaction = jest.fn();
-      useTransactionStore.setState({ addTransaction } as never);
-      open();
-      fireEvent.changeText(screen.getByTestId('day-modal-input'), 'blah');
-      fireEvent(screen.getByTestId('day-modal-send'), 'pressIn');
-      await screen.findByText('Could not parse');
-      expect(addTransaction).not.toHaveBeenCalled();
-    });
-
-    it('resets add mode when the popup date changes', () => {
-      const { rerender } = render(<DayTransactionsModal date={day} onClose={jest.fn()} />);
-      fireEvent.press(screen.getByTestId('day-modal-add'));
-      rerender(<DayTransactionsModal date={new Date(2026, 6, 11)} onClose={jest.fn()} />);
-      expect(screen.queryByTestId('day-modal-input')).toBeNull();
-    });
+    expect(onAddPress).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('day-modal-input')).toBeNull();
+    expect(screen.queryByTestId('day-modal-send')).toBeNull();
+    expect(screen.queryByTestId('day-modal-paste')).toBeNull();
+    expect(screen.queryByTestId('day-modal-fab')).toBeNull();
   });
 
   it('renders a tall card (min height ~60% of window)', () => {
@@ -413,33 +238,20 @@ describe('DayTransactionsModal – hands-on guide', () => {
   it('step 1: shows the instruction inside the window and rings the + button', () => {
     render(<DayTransactionsModal date={day} onClose={jest.fn()} />);
     expect(screen.getByTestId('tour-hint-text').props.children).toBe(
-      'Create: tap Add to add a transaction to this day.'
+      'Create: tap Add to open the Add Transaction screen.'
     );
     const addStyle = StyleSheet.flatten(screen.getByTestId('day-modal-add').props.style);
     expect(addStyle.borderWidth).toBe(2);
   });
 
-  it('tapping + moves the guide to "type it, then Send" and rings the input', () => {
-    render(<DayTransactionsModal date={day} onClose={jest.fn()} />);
+  it('tapping + moves the guide to the Add Transaction step (drawn on the screen)', () => {
+    const onAddPress = jest.fn();
+    render(<DayTransactionsModal date={day} onClose={jest.fn()} onAddPress={onAddPress} />);
     fireEvent.press(screen.getByTestId('day-modal-add'));
+    expect(onAddPress).toHaveBeenCalledTimes(1);
     expect(useTourStore.getState().step).toBe(1);
-    expect(screen.getByTestId('tour-hint-text').props.children).toMatch(/^Type what you spent/);
-    const ringed = screen.getByTestId('day-modal-input').parent?.parent;
-    expect(StyleSheet.flatten(ringed?.props.style).borderWidth).toBe(2);
-  });
-
-  it("saving the user's transaction remembers it and moves to Update", async () => {
-    (parseTransactionText as jest.Mock).mockResolvedValue({
-      transactions: [{ type: 'expense', amount: 30000, category: 'food', description: 'Mine' }],
-    });
-    const addTransaction = jest.fn().mockResolvedValue(tx({ id: 'mine' }));
-    useTransactionStore.setState({ addTransaction } as never);
-    render(<DayTransactionsModal date={day} onClose={jest.fn()} />);
-    fireEvent.press(screen.getByTestId('day-modal-add'));
-    fireEvent.changeText(screen.getByTestId('day-modal-input'), 'anything the user typed');
-    fireEvent(screen.getByTestId('day-modal-send'), 'pressIn');
-    await waitFor(() => expect(useTourStore.getState().step).toBe(2));
-    expect(useTourStore.getState().targetId).toBe('mine');
+    // Step 2 lives on the screen (TourCard), not inside the day window.
+    expect(screen.queryByTestId('tour-hint-bubble')).toBeNull();
   });
 
   it('Update step: rings the user\'s own row with "Your transaction"', () => {

@@ -100,8 +100,10 @@ export default function TransactionListScreen(): React.ReactElement {
   );
 
   const handleAddTransaction = useCallback(() => {
-    navigation.navigate('AddTransaction' as never);
-  }, [navigation]);
+    const date = popupDate;
+    closePopup();
+    (navigation as any).navigate('AddTransaction', date ? { date: date.toISOString() } : undefined);
+  }, [navigation, closePopup, popupDate]);
 
   const handlePopupTransactionPress = useCallback(
     (transaction: Transaction) => {
@@ -145,6 +147,7 @@ export default function TransactionListScreen(): React.ReactElement {
         date={popupDate}
         onClose={closePopup}
         onTransactionPress={handlePopupTransactionPress}
+        onAddPress={handleAddTransaction}
       />
 
       <FloatingActionButton onPress={handleAddTransaction} testID="add-transaction-fab" />
