@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useTransactionStore } from '@store/index';
 import { useAuthStore } from '@store/index';
@@ -13,6 +13,7 @@ import {
   ScreenBackground,
   ScreenHeader,
   NetTotalCard,
+  FilteredTransactionList,
 } from '@components/index';
 import { getMonthStart, getMonthEnd } from '@utils/currency';
 import { C } from '@theme/index';
@@ -116,6 +117,15 @@ export default function TransactionListScreen(): React.ReactElement {
     [navigation]
   );
 
+  const handleHistoryTransactionPress = useCallback(
+    (transaction: Transaction) => {
+      (navigation.getParent() as any)?.navigate('EditTransaction', {
+        transactionId: transaction.id,
+      });
+    },
+    [navigation]
+  );
+
   const netTotal = useMemo(
     () => transactions.reduce((sum, t) => sum + (t.type === 'income' ? t.amount : -t.amount), 0),
     [transactions]
@@ -141,6 +151,13 @@ export default function TransactionListScreen(): React.ReactElement {
         />
 
         <NetTotalCard amount={netTotal} />
+
+        <Text style={styles.historyTitle}>History</Text>
+        <FilteredTransactionList
+          filterMode="month"
+          sortOrder="desc"
+          onTransactionPress={handleHistoryTransactionPress}
+        />
       </ScrollView>
 
       <DayTransactionsModal
@@ -159,6 +176,14 @@ const styles = StyleSheet.create({
   container: {
     backgroundColor: C.bg,
     flex: 1,
+  },
+  historyTitle: {
+    color: C.textDark,
+    fontSize: 16,
+    fontWeight: '700',
+    paddingBottom: 4,
+    paddingHorizontal: 16,
+    paddingTop: 14,
   },
   scroll: {
     flex: 1,

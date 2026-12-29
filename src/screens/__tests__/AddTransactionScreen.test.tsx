@@ -11,7 +11,7 @@ import { parseTransactionMessage } from '@services/aiTransactionParser';
 import { parseDate } from '@utils/dateParser';
 import firebaseService from '@services/firebase';
 import * as Clipboard from 'expo-clipboard';
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
 
 const mockSwipeCalls: Array<((id: string) => void) | null> = [];
@@ -30,6 +30,15 @@ jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
 
 jest.useFakeTimers();
 
+// The feed window is by createdAt (last 3 days): fixture timestamps must be
+// recent while preserving the ordering the tests assert.
+const recentCreatedAt = (hour: number, minute: number): Date => {
+  const d = new Date();
+  d.setHours(hour, minute, 0, 0);
+  if (d.getTime() > Date.now()) d.setDate(d.getDate() - 1);
+  return d;
+};
+
 jest.mock('@utils/dateParser', () => ({
   parseDate: jest.fn((d: string) => new Date(d)),
 }));
@@ -44,12 +53,25 @@ jest.mock('@utils/currency', () => ({
 jest.mock('@react-navigation/native', () => {
   const mockNavigate = jest.fn();
   const state = { params: {} as Record<string, unknown> };
+  let focusCallback: (() => void | (() => void)) | null = null;
+  let focusCleanup: (() => void) | null = null;
   return {
     useNavigation: () => ({ navigate: mockNavigate }),
     useRoute: () => ({ params: state.params }),
+    useFocusEffect: (callback: () => void | (() => void)) => {
+      focusCallback = callback;
+    },
     __mockNavigate: mockNavigate,
     __setRouteParams: (p: Record<string, unknown>) => {
       state.params = p;
+    },
+    __triggerFocus: () => {
+      const cleanup = focusCallback?.();
+      focusCleanup = typeof cleanup === 'function' ? cleanup : null;
+    },
+    __triggerBlur: () => {
+      focusCleanup?.();
+      focusCleanup = null;
     },
   };
 });
@@ -217,6 +239,160 @@ describe('AddTransactionScreen - keyboard re-focus', () => {
   });
 });
 
+describe('AddTransactionScreen - focus scroll', () => {
+  const spyOnScrollToEnd = () => {
+    const scroll = screen.UNSAFE_getByType(ScrollView);
+    const scrollToEnd = jest.fn();
+    const instance = scroll.instance as unknown as {
+      scrollToEnd: (options?: { animated?: boolean }) => void;
+    };
+    instance.scrollToEnd = scrollToEnd;
+    return { scroll, scrollToEnd };
+  };
+
+  beforeEach(() => {
+    const now = new Date();
+    useTransactionStore.setState({
+      allTransactions: [
+        {
+          id: 'tx-old',
+          userId: 'test-user',
+          type: 'expense',
+          amount: 1000,
+          category: 'food',
+          description: 'Old',
+          date: now,
+          createdAt: new Date(now.getTime() - 60000),
+          updatedAt: now,
+        },
+        {
+          id: 'tx-new',
+          userId: 'test-user',
+          type: 'expense',
+          amount: 2000,
+          category: 'food',
+          description: 'New',
+          date: now,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ],
+    });
+  });
+
+  it('scrolls feed to bottom when the screen gains focus', () => {
+    const { __triggerFocus } = jest.requireMock('@react-navigation/native');
+    render(<AddTransactionScreen />);
+    const { scrollToEnd } = spyOnScrollToEnd();
+
+    act(() => {
+      __triggerFocus();
+      jest.runOnlyPendingTimers();
+    });
+
+    expect(scrollToEnd).toHaveBeenCalledTimes(1);
+    expect(scrollToEnd).toHaveBeenCalledWith({ animated: false });
+  });
+
+  it('scrolls feed to bottom when content size changes after focus', () => {
+    const { __triggerFocus } = jest.requireMock('@react-navigation/native');
+    render(<AddTransactionScreen />);
+    const { scroll, scrollToEnd } = spyOnScrollToEnd();
+
+    act(() => {
+      __triggerFocus();
+    });
+    act(() => {
+      scroll.props.onContentSizeChange({
+        nativeEvent: { contentSize: { width: 0, height: 500 } },
+      });
+    });
+
+    expect(scrollToEnd).toHaveBeenCalledTimes(1);
+    expect(scrollToEnd).toHaveBeenCalledWith({ animated: false });
+  });
+
+  it('waits for feed items before consuming the focus scroll', () => {
+    const { __triggerFocus } = jest.requireMock('@react-navigation/native');
+    useTransactionStore.setState({ allTransactions: [] });
+    render(<AddTransactionScreen />);
+    const { scrollToEnd } = spyOnScrollToEnd();
+
+    act(() => {
+      __triggerFocus();
+    });
+    act(() => {
+      screen.UNSAFE_getByType(ScrollView).props.onContentSizeChange({
+        nativeEvent: { contentSize: { width: 0, height: 100 } },
+      });
+    });
+    expect(scrollToEnd).not.toHaveBeenCalled();
+
+    act(() => {
+      useTransactionStore.setState({
+        allTransactions: [
+          {
+            id: 'tx-late',
+            userId: 'test-user',
+            type: 'expense',
+            amount: 3000,
+            category: 'food',
+            description: 'Late',
+            date: new Date(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        ],
+      });
+    });
+    act(() => {
+      screen.UNSAFE_getByType(ScrollView).props.onContentSizeChange({
+        nativeEvent: { contentSize: { width: 0, height: 500 } },
+      });
+    });
+
+    expect(scrollToEnd).toHaveBeenCalledTimes(1);
+    expect(scrollToEnd).toHaveBeenCalledWith({ animated: false });
+  });
+
+  it('does not scroll again after the focus scroll is handled', () => {
+    const { __triggerFocus } = jest.requireMock('@react-navigation/native');
+    render(<AddTransactionScreen />);
+    const { scroll, scrollToEnd } = spyOnScrollToEnd();
+
+    act(() => {
+      __triggerFocus();
+    });
+    act(() => {
+      scroll.props.onContentSizeChange({
+        nativeEvent: { contentSize: { width: 0, height: 500 } },
+      });
+      jest.runOnlyPendingTimers();
+    });
+    act(() => {
+      scroll.props.onContentSizeChange({
+        nativeEvent: { contentSize: { width: 0, height: 600 } },
+      });
+    });
+
+    expect(scrollToEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels pending bottom scroll on blur', () => {
+    const { __triggerFocus, __triggerBlur } = jest.requireMock('@react-navigation/native');
+    render(<AddTransactionScreen />);
+    const { scrollToEnd } = spyOnScrollToEnd();
+
+    act(() => {
+      __triggerFocus();
+      __triggerBlur();
+      jest.runOnlyPendingTimers();
+    });
+
+    expect(scrollToEnd).not.toHaveBeenCalled();
+  });
+});
+
 describe('AddTransactionScreen - feed sort order', () => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -232,7 +408,7 @@ describe('AddTransactionScreen - feed sort order', () => {
       category: 'food',
       description: 'First',
       date: new Date(today),
-      createdAt: new Date(2026, 6, 14, 10, 0),
+      createdAt: recentCreatedAt(10, 0),
       updatedAt: new Date(),
     };
     const txB = {
@@ -243,7 +419,7 @@ describe('AddTransactionScreen - feed sort order', () => {
       category: 'food',
       description: 'Second',
       date: new Date(today),
-      createdAt: new Date(2026, 6, 14, 10, 5),
+      createdAt: recentCreatedAt(10, 5),
       updatedAt: new Date(),
     };
     const txC = {
@@ -254,7 +430,7 @@ describe('AddTransactionScreen - feed sort order', () => {
       category: 'food',
       description: 'Third',
       date: new Date(today),
-      createdAt: new Date(2026, 6, 14, 10, 10),
+      createdAt: recentCreatedAt(10, 10),
       updatedAt: new Date(),
     };
 
@@ -272,7 +448,7 @@ describe('AddTransactionScreen - feed sort order', () => {
     expect(descriptions[2].props.children).toBe('Third');
   });
 
-  it('different-date items sort by date first, createdAt second', () => {
+  it('items sort by createdAt regardless of transaction date', () => {
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
 
@@ -284,7 +460,7 @@ describe('AddTransactionScreen - feed sort order', () => {
       category: 'food',
       description: 'Yesterday',
       date: new Date(yesterday),
-      createdAt: new Date(2026, 6, 13, 10, 10),
+      createdAt: recentCreatedAt(10, 10),
       updatedAt: new Date(),
     };
     const txNew1 = {
@@ -295,7 +471,7 @@ describe('AddTransactionScreen - feed sort order', () => {
       category: 'food',
       description: 'Today-First',
       date: new Date(today),
-      createdAt: new Date(2026, 6, 14, 10, 0),
+      createdAt: recentCreatedAt(10, 0),
       updatedAt: new Date(),
     };
     const txNew2 = {
@@ -306,7 +482,7 @@ describe('AddTransactionScreen - feed sort order', () => {
       category: 'food',
       description: 'Today-Second',
       date: new Date(today),
-      createdAt: new Date(2026, 6, 14, 10, 5),
+      createdAt: recentCreatedAt(10, 5),
       updatedAt: new Date(),
     };
 
@@ -319,9 +495,9 @@ describe('AddTransactionScreen - feed sort order', () => {
 
     const descriptions = screen.getAllByText(/^(Yesterday|Today-First|Today-Second)$/);
     expect(descriptions).toHaveLength(3);
-    expect(descriptions[0].props.children).toBe('Yesterday');
-    expect(descriptions[1].props.children).toBe('Today-First');
-    expect(descriptions[2].props.children).toBe('Today-Second');
+    expect(descriptions[0].props.children).toBe('Today-First');
+    expect(descriptions[1].props.children).toBe('Today-Second');
+    expect(descriptions[2].props.children).toBe('Yesterday');
   });
 });
 
@@ -921,7 +1097,7 @@ describe('AddTransactionScreen - raw lines panel', () => {
           category: 'food',
           description: 'Hủ tiếu',
           date: today,
-          createdAt: new Date(2026, 6, 27, 10, 0),
+          createdAt: recentCreatedAt(10, 0),
           updatedAt: new Date(),
           userText,
         },
@@ -933,7 +1109,7 @@ describe('AddTransactionScreen - raw lines panel', () => {
           category: 'food',
           description: 'Hủ tiếu',
           date: today,
-          createdAt: new Date(2026, 6, 27, 10, 1),
+          createdAt: recentCreatedAt(10, 1),
           updatedAt: new Date(),
           userText,
         },
@@ -947,7 +1123,7 @@ describe('AddTransactionScreen - raw lines panel', () => {
           category: 'food',
           description: 'Hủ tiếu',
           date: today,
-          createdAt: new Date(2026, 6, 27, 10, 0),
+          createdAt: recentCreatedAt(10, 0),
           updatedAt: new Date(),
           userText,
         },
@@ -959,7 +1135,7 @@ describe('AddTransactionScreen - raw lines panel', () => {
           category: 'food',
           description: 'Hủ tiếu',
           date: today,
-          createdAt: new Date(2026, 6, 27, 10, 1),
+          createdAt: recentCreatedAt(10, 1),
           updatedAt: new Date(),
           userText,
         },
@@ -1005,7 +1181,7 @@ describe('AddTransactionScreen - raw lines panel', () => {
           category: 'food',
           description: 'Line5',
           date: today,
-          createdAt: new Date(2026, 6, 27, 10, 0),
+          createdAt: recentCreatedAt(10, 0),
           updatedAt: new Date(),
           userText,
         },
@@ -1017,7 +1193,7 @@ describe('AddTransactionScreen - raw lines panel', () => {
           category: 'food',
           description: 'Line6',
           date: today,
-          createdAt: new Date(2026, 6, 27, 10, 1),
+          createdAt: recentCreatedAt(10, 1),
           updatedAt: new Date(),
           userText,
         },
@@ -1031,7 +1207,7 @@ describe('AddTransactionScreen - raw lines panel', () => {
           category: 'food',
           description: 'Line5',
           date: today,
-          createdAt: new Date(2026, 6, 27, 10, 0),
+          createdAt: recentCreatedAt(10, 0),
           updatedAt: new Date(),
           userText,
         },
@@ -1043,7 +1219,7 @@ describe('AddTransactionScreen - raw lines panel', () => {
           category: 'food',
           description: 'Line6',
           date: today,
-          createdAt: new Date(2026, 6, 27, 10, 1),
+          createdAt: recentCreatedAt(10, 1),
           updatedAt: new Date(),
           userText,
         },
@@ -1100,12 +1276,12 @@ describe('AddTransactionScreen - raw lines panel', () => {
       userText,
     });
     const all = [
-      mkTx('tx-6a', 'Hủ tiếu', 25000, new Date(2026, 6, 27, 10, 0)),
-      mkTx('tx-6b', 'Hủ tiếu', 25000, new Date(2026, 6, 27, 10, 1)),
-      mkTx('tx-6c', 'Đổ xăng', 50000, new Date(2026, 6, 27, 10, 2)),
-      mkTx('tx-6d', 'Đổi bình nước', 50000, new Date(2026, 6, 27, 10, 3)),
-      mkTx('tx-6e', 'Đặt xe', 40000, new Date(2026, 6, 27, 10, 4)),
-      mkTx('tx-6f', 'Bánh tráng trộn', 20000, new Date(2026, 6, 27, 10, 5)),
+      mkTx('tx-6a', 'Hủ tiếu', 25000, recentCreatedAt(10, 0)),
+      mkTx('tx-6b', 'Hủ tiếu', 25000, recentCreatedAt(10, 1)),
+      mkTx('tx-6c', 'Đổ xăng', 50000, recentCreatedAt(10, 2)),
+      mkTx('tx-6d', 'Đổi bình nước', 50000, recentCreatedAt(10, 3)),
+      mkTx('tx-6e', 'Đặt xe', 40000, recentCreatedAt(10, 4)),
+      mkTx('tx-6f', 'Bánh tráng trộn', 20000, recentCreatedAt(10, 5)),
     ];
     useTransactionStore.setState({ allTransactions: all, transactions: all });
 
@@ -1175,7 +1351,7 @@ describe('AddTransactionScreen - raw lines panel', () => {
       category: 'food',
       description,
       date: today,
-      createdAt: new Date(2026, 6, 27, 10, min),
+      createdAt: recentCreatedAt(10, min),
       updatedAt: new Date(),
       userText,
     });
@@ -1259,7 +1435,7 @@ describe('AddTransactionScreen - grouped multi-input feed', () => {
     description: string,
     amount: number,
     userText: string,
-    createdAt = new Date(2026, 6, 27, 10, 0)
+    createdAt = recentCreatedAt(10, 0)
   ) => ({
     id,
     userId: 'test-user',
@@ -1280,9 +1456,9 @@ describe('AddTransactionScreen - grouped multi-input feed', () => {
   it('wraps multiple items from one multi-line input in a single teal group container', () => {
     const userText = 'Hủ tiếu 25k\nCơm 60k\nKẹo 16k';
     setTransactions([
-      mkTx('tx-g1', 'Hủ tiếu', 25000, userText, new Date(2026, 6, 27, 10, 0)),
-      mkTx('tx-g2', 'Cơm', 60000, userText, new Date(2026, 6, 27, 10, 1)),
-      mkTx('tx-g3', 'Kẹo', 16000, userText, new Date(2026, 6, 27, 10, 2)),
+      mkTx('tx-g1', 'Hủ tiếu', 25000, userText, recentCreatedAt(10, 0)),
+      mkTx('tx-g2', 'Cơm', 60000, userText, recentCreatedAt(10, 1)),
+      mkTx('tx-g3', 'Kẹo', 16000, userText, recentCreatedAt(10, 2)),
     ]);
 
     render(<AddTransactionScreen />);
@@ -1302,8 +1478,8 @@ describe('AddTransactionScreen - grouped multi-input feed', () => {
   it('renders each item bubble and Swipeable inside the group', () => {
     const userText = 'Hủ tiếu 25k\nCơm 60k';
     setTransactions([
-      mkTx('tx-gs1', 'Hủ tiếu', 25000, userText, new Date(2026, 6, 27, 10, 0)),
-      mkTx('tx-gs2', 'Cơm', 60000, userText, new Date(2026, 6, 27, 10, 1)),
+      mkTx('tx-gs1', 'Hủ tiếu', 25000, userText, recentCreatedAt(10, 0)),
+      mkTx('tx-gs2', 'Cơm', 60000, userText, recentCreatedAt(10, 1)),
     ]);
 
     render(<AddTransactionScreen />);
@@ -1326,8 +1502,8 @@ describe('AddTransactionScreen - grouped multi-input feed', () => {
   it('does not group multiple items sharing a single-line userText', () => {
     const userText = 'Coffee 30k';
     setTransactions([
-      mkTx('tx-sg2a', 'Coffee', 30000, userText, new Date(2026, 6, 27, 10, 0)),
-      mkTx('tx-sg2b', 'Coffee', 30000, userText, new Date(2026, 6, 27, 10, 1)),
+      mkTx('tx-sg2a', 'Coffee', 30000, userText, recentCreatedAt(10, 0)),
+      mkTx('tx-sg2b', 'Coffee', 30000, userText, recentCreatedAt(10, 1)),
     ]);
 
     render(<AddTransactionScreen />);
@@ -1341,10 +1517,10 @@ describe('AddTransactionScreen - grouped multi-input feed', () => {
     const ut1 = 'A 10k\nB 20k';
     const ut2 = 'C 30k\nD 40k';
     setTransactions([
-      mkTx('tx-2a', 'A', 10000, ut1, new Date(2026, 6, 27, 10, 0)),
-      mkTx('tx-2b', 'B', 20000, ut1, new Date(2026, 6, 27, 10, 1)),
-      mkTx('tx-2c', 'C', 30000, ut2, new Date(2026, 6, 27, 10, 2)),
-      mkTx('tx-2d', 'D', 40000, ut2, new Date(2026, 6, 27, 10, 3)),
+      mkTx('tx-2a', 'A', 10000, ut1, recentCreatedAt(10, 0)),
+      mkTx('tx-2b', 'B', 20000, ut1, recentCreatedAt(10, 1)),
+      mkTx('tx-2c', 'C', 30000, ut2, recentCreatedAt(10, 2)),
+      mkTx('tx-2d', 'D', 40000, ut2, recentCreatedAt(10, 3)),
     ]);
 
     render(<AddTransactionScreen />);
@@ -1357,8 +1533,8 @@ describe('AddTransactionScreen - grouped multi-input feed', () => {
   it('shows the summed total of the group in the header', () => {
     const userText = 'Hủ tiếu 25k\nCơm 60k';
     setTransactions([
-      mkTx('tx-t1', 'Hủ tiếu', 25000, userText, new Date(2026, 6, 27, 10, 0)),
-      mkTx('tx-t2', 'Cơm', 60000, userText, new Date(2026, 6, 27, 10, 1)),
+      mkTx('tx-t1', 'Hủ tiếu', 25000, userText, recentCreatedAt(10, 0)),
+      mkTx('tx-t2', 'Cơm', 60000, userText, recentCreatedAt(10, 1)),
     ]);
 
     render(<AddTransactionScreen />);
@@ -1371,8 +1547,8 @@ describe('AddTransactionScreen - grouped multi-input feed', () => {
     const { __mockNavigate: mockNavigate } = jest.requireMock('@react-navigation/native');
     const userText = 'Hủ tiếu 25k\nCơm 60k';
     setTransactions([
-      mkTx('tx-ge1', 'Hủ tiếu', 25000, userText, new Date(2026, 6, 27, 10, 0)),
-      mkTx('tx-ge2', 'Cơm', 60000, userText, new Date(2026, 6, 27, 10, 1)),
+      mkTx('tx-ge1', 'Hủ tiếu', 25000, userText, recentCreatedAt(10, 0)),
+      mkTx('tx-ge2', 'Cơm', 60000, userText, recentCreatedAt(10, 1)),
     ]);
 
     render(<AddTransactionScreen />);
@@ -1864,6 +2040,92 @@ describe('AddTransactionScreen - route date and tour notify', () => {
     const saved = (firebaseService.addTransaction as jest.Mock).mock.calls[0][0];
     const now = new Date();
     expect(saved.date).toEqual(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+  });
+
+  it('shows feed items from the route date day even when older than 3 days', () => {
+    const popupDay = new Date();
+    popupDay.setDate(popupDay.getDate() - 10);
+    popupDay.setHours(12, 0, 0, 0);
+    const otherOldDay = new Date(popupDay);
+    otherOldDay.setDate(otherOldDay.getDate() - 1);
+    const recent = new Date();
+
+    jest.requireMock('@react-navigation/native').__setRouteParams({ date: popupDay.toISOString() });
+
+    const makeTx = (id: string, description: string, date: Date) => ({
+      id,
+      userId: 'test-user',
+      type: 'expense' as const,
+      amount: 10000,
+      category: 'food',
+      description,
+      date,
+      createdAt: date,
+      updatedAt: date,
+    });
+    useTransactionStore.setState({
+      allTransactions: [
+        makeTx('tx-target', 'Popup day item', popupDay),
+        makeTx('tx-other', 'Other old item', otherOldDay),
+        makeTx('tx-recent', 'Recent item', recent),
+      ],
+    });
+
+    render(<AddTransactionScreen />);
+
+    expect(screen.getByText('Popup day item')).toBeTruthy();
+    expect(screen.getByText('Recent item')).toBeTruthy();
+    expect(screen.queryByText('Other old item')).toBeNull();
+  });
+
+  it('hides transactions created over 3 days ago even when their date is recent', () => {
+    const oldCreatedAt = new Date();
+    oldCreatedAt.setDate(oldCreatedAt.getDate() - 10);
+    useTransactionStore.setState({
+      allTransactions: [
+        {
+          id: 'tx-old-entry',
+          userId: 'test-user',
+          type: 'expense' as const,
+          amount: 10000,
+          category: 'food',
+          description: 'Old entry recent date',
+          date: new Date(),
+          createdAt: oldCreatedAt,
+          updatedAt: oldCreatedAt,
+        },
+      ],
+      transactions: [],
+    });
+
+    render(<AddTransactionScreen />);
+
+    expect(screen.queryByText('Old entry recent date')).toBeNull();
+  });
+
+  it('shows transactions created within 3 days even when their date is old', () => {
+    const oldDate = new Date();
+    oldDate.setDate(oldDate.getDate() - 10);
+    useTransactionStore.setState({
+      allTransactions: [
+        {
+          id: 'tx-backdated',
+          userId: 'test-user',
+          type: 'expense' as const,
+          amount: 10000,
+          category: 'food',
+          description: 'Backdated entry',
+          date: oldDate,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ],
+      transactions: [],
+    });
+
+    render(<AddTransactionScreen />);
+
+    expect(screen.getByText('Backdated entry')).toBeTruthy();
   });
 
   it('notifies transaction-added with the saved id for the hands-on guide', async () => {

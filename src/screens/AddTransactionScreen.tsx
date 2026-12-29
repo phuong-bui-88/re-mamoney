@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import * as Clipboard from 'expo-clipboard';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { useTransactionStore, useAuthStore } from '@store/index';
 import { useTourStore } from '@store/tourStore';
 import { parseTransactionMessage } from '@services/aiTransactionParser';
@@ -78,13 +78,14 @@ export default function AddTransactionScreen(): React.ReactElement {
   const isIncome = txType === 'income';
   const [inputHeight, setInputHeight] = useState(INPUT_MIN_HEIGHT);
   const scrollRef = useRef<ScrollView>(null);
+  const scrollToEndOnFocus = useRef(false);
   const inputRef = useRef<TextInput>(null);
   const prevLoading = useRef(isLoading);
   const feedIdCounter = useRef(0);
   const navigation = useNavigation();
   const route = useRoute();
   const routeDate = (route.params as { date?: string } | undefined)?.date;
-  const defaultDate = routeDate ? new Date(routeDate) : null;
+  const defaultDate = useMemo(() => (routeDate ? new Date(routeDate) : null), [routeDate]);
   const { keyboardOpen } = useWebKeyboard();
 
   const { selectedUser } = useAuthStore();
@@ -95,11 +96,21 @@ export default function AddTransactionScreen(): React.ReactElement {
     threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
     threeDaysAgo.setHours(0, 0, 0, 0);
 
+    // Window is by creation time, not the editable transaction date: an entry
+    // back-dated onto an old day still shows, and an old entry stays hidden.
+    const targetDay = defaultDate && !isNaN(defaultDate.getTime()) ? defaultDate : null;
     const items: FeedItem[] = [...allTransactions]
-      .filter((tx) => tx.date >= threeDaysAgo)
+      .filter(
+        (tx) =>
+          tx.createdAt >= threeDaysAgo ||
+          (targetDay !== null &&
+            tx.date.getFullYear() === targetDay.getFullYear() &&
+            tx.date.getMonth() === targetDay.getMonth() &&
+            tx.date.getDate() === targetDay.getDate())
+      )
       .sort(
         (a, b) =>
-          a.date.getTime() - b.date.getTime() || a.createdAt.getTime() - b.createdAt.getTime()
+          a.createdAt.getTime() - b.createdAt.getTime() || a.date.getTime() - b.date.getTime()
       )
       .map((tx) => ({
         id: tx.id,
@@ -113,7 +124,26 @@ export default function AddTransactionScreen(): React.ReactElement {
         recurringId: tx.recurringId,
       }));
     setFeed(items);
-  }, [allTransactions]);
+  }, [allTransactions, defaultDate]);
+
+  const scrollFeedToEnd = useCallback(() => {
+    scrollRef.current?.scrollToEnd({ animated: false });
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      scrollToEndOnFocus.current = true;
+      const timeout = setTimeout(() => {
+        if (scrollToEndOnFocus.current) {
+          scrollFeedToEnd();
+        }
+      }, 100);
+      return () => {
+        scrollToEndOnFocus.current = false;
+        clearTimeout(timeout);
+      };
+    }, [scrollFeedToEnd])
+  );
 
   useEffect(() => {
     const keyboardDidShow = Keyboard.addListener('keyboardDidShow', () => {
@@ -471,6 +501,12 @@ export default function AddTransactionScreen(): React.ReactElement {
           ref={scrollRef}
           style={styles.scrollArea}
           keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => {
+            if (!scrollToEndOnFocus.current) return;
+            if (feed.length === 0 && !isLoading) return;
+            scrollToEndOnFocus.current = false;
+            scrollFeedToEnd();
+          }}
           contentContainerStyle={styles.scrollContent}
         >
           <TourHint where="add" />

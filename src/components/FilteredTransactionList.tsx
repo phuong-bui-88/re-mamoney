@@ -26,6 +26,8 @@ interface FilteredTransactionListProps {
   highlightId?: string | null;
   /** 'card': popup look (collapsible group header, roomy rows). */
   variant?: 'default' | 'card';
+  /** Date order; 'desc' (newest first) for history lists, 'asc' default. */
+  sortOrder?: 'asc' | 'desc';
 }
 
 interface ListSegment {
@@ -43,6 +45,7 @@ export default function FilteredTransactionList({
   onTransactionPress,
   highlightId,
   variant = 'default',
+  sortOrder = 'asc',
 }: FilteredTransactionListProps): React.ReactElement {
   const { transactions } = useTransactionStore();
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
@@ -86,11 +89,11 @@ export default function FilteredTransactionList({
     result.sort((a, b) => {
       const dateA = a.date instanceof Date ? a.date.getTime() : new Date(a.date).getTime();
       const dateB = b.date instanceof Date ? b.date.getTime() : new Date(b.date).getTime();
-      return dateA - dateB;
+      return sortOrder === 'desc' ? dateB - dateA : dateA - dateB;
     });
 
     return result;
-  }, [transactions, category, filterMode, selectedDate, searchQuery]);
+  }, [transactions, category, filterMode, selectedDate, searchQuery, sortOrder]);
 
   const segments = useMemo(() => {
     const segs: ListSegment[] = [];

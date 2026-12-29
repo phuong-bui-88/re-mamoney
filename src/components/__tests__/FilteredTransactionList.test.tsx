@@ -273,6 +273,35 @@ describe('FilteredTransactionList', () => {
 
       expect(descriptions).toEqual(['Jan', 'Mar', 'Jun', 'Dec']);
     });
+
+    it('renders newest first when sortOrder is desc', () => {
+      useTransactionStore.setState({
+        transactions: [
+          mockTransaction({ id: '1', description: 'Lunch', date: new Date('2026-07-05T10:00:00') }),
+          mockTransaction({
+            id: '2',
+            description: 'Salary',
+            date: new Date('2026-07-01T10:00:00'),
+          }),
+          mockTransaction({
+            id: '3',
+            description: 'Coffee',
+            date: new Date('2026-07-08T10:00:00'),
+          }),
+        ],
+      });
+
+      render(<FilteredTransactionList filterMode="month" sortOrder="desc" />);
+
+      const textNodes = screen.UNSAFE_getAllByType(Text);
+      const descriptions = textNodes
+        .map((node: any) => node.props.children)
+        .filter(
+          (child: any) => typeof child === 'string' && ['Salary', 'Lunch', 'Coffee'].includes(child)
+        );
+
+      expect(descriptions).toEqual(['Coffee', 'Lunch', 'Salary']);
+    });
   });
 
   describe('grouped multi-input feed', () => {

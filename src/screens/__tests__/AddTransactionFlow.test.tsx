@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { render, screen, within } from '@testing-library/react-native';
 import TransactionListScreen from '@screens/TransactionListScreen';
 import { useAuthStore, useTransactionStore } from '@store/index';
 import firebaseService from '@services/firebase';
@@ -90,6 +90,10 @@ describe('AddTransactionFlow', () => {
 
     render(<TransactionListScreen />);
 
-    expect(screen.getByText(/-50\.000/)).toBeTruthy();
+    expect(
+      within(screen.getByTestId('net-total-card')).getByText(/-50\.000/)
+    ).toBeTruthy();
+    // The History list also renders the transaction row.
+    expect(screen.getByText('Lunch')).toBeTruthy();
   });
 });
