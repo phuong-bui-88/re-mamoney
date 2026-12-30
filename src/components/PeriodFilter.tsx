@@ -10,6 +10,8 @@ interface PeriodFilterProps {
   onYearChange: (year: number) => void;
   chartMode?: ChartMode;
   onChartModeToggle?: () => void;
+  /** Rendered inside a padded card: no extra horizontal padding. */
+  embedded?: boolean;
 }
 
 export default function PeriodFilter({
@@ -17,6 +19,7 @@ export default function PeriodFilter({
   onYearChange,
   chartMode = 'bar',
   onChartModeToggle,
+  embedded = false,
 }: PeriodFilterProps): React.ReactElement {
   const [yearOpen, setYearOpen] = useState(false);
 
@@ -27,7 +30,7 @@ export default function PeriodFilter({
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, embedded && styles.containerEmbedded]}>
       {onChartModeToggle && (
         <TouchableOpacity
           style={[styles.toggleBtn, chartMode === 'line' && styles.toggleBtnActive]}
@@ -48,6 +51,7 @@ export default function PeriodFilter({
         style={styles.yearBtn}
         onPress={() => setYearOpen(true)}
         activeOpacity={0.7}
+        testID="period-year-btn"
       >
         <Text style={styles.yearText}>{String(year)}</Text>
         <Ionicons name="chevron-down" size={14} color={C.textMedium} />
@@ -94,6 +98,12 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     paddingHorizontal: 16,
     paddingTop: 4,
+  },
+  containerEmbedded: {
+    marginBottom: 12,
+    paddingBottom: 0,
+    paddingHorizontal: 0,
+    paddingTop: 0,
   },
   overlayBase: {
     alignItems: 'center',

@@ -70,4 +70,21 @@ describe('PeriodFilter', () => {
       expect(onYearChange).toHaveBeenCalledWith(2025);
     });
   });
+
+  describe('embedded', () => {
+    it('renders the year button and toggle without page-level padding', () => {
+      const onChartModeToggle = jest.fn();
+      render(
+        <PeriodFilter
+          {...defaultProps}
+          embedded
+          chartMode="bar"
+          onChartModeToggle={onChartModeToggle}
+        />
+      );
+      expect(screen.getByTestId('period-year-btn')).toBeTruthy();
+      fireEvent.press(screen.getByTestId('chart-mode-toggle'));
+      expect(onChartModeToggle).toHaveBeenCalledTimes(1);
+    });
+  });
 });

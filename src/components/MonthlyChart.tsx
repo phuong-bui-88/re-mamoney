@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useCallback, useEffect } from 'react';
-import { View, Text, StyleSheet, Dimensions, TouchableOpacity, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Dimensions, Pressable } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -13,7 +13,7 @@ import { C } from '@theme/index';
 import { cardStyles } from '@styles/index';
 import { useTransactionStore } from '@store/index';
 import { getMonthlyTotals, formatCurrency } from '@utils/currency';
-import { Ionicons } from '@react-native-vector-icons/ionicons';
+import PeriodFilter, { ChartMode } from './PeriodFilter';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const CARD_PADDING = 20;
@@ -58,15 +58,17 @@ interface MonthlyChartProps {
   onMonthSelect?: (month: number) => void;
   /** Tapping the month that is already active (e.g. to open its calendar). */
   onActiveMonthPress?: (month: number) => void;
-  onInfoPress?: () => void;
+  chartMode?: ChartMode;
+  onChartModeToggle?: () => void;
 }
 
 export default function MonthlyChart({
   onMonthSelect,
   onActiveMonthPress,
-  onInfoPress,
+  chartMode,
+  onChartModeToggle,
 }: MonthlyChartProps): React.ReactElement {
-  const { allTransactions, selectedYear, selectedMonth } = useTransactionStore();
+  const { allTransactions, selectedYear, selectedMonth, setSelectedYear } = useTransactionStore();
   const [activeMonth, setActiveMonth] = useState<number | null>(selectedMonth);
   const scrollX = useSharedValue(offsetForMonth(selectedMonth));
   const dragStartX = useSharedValue(0);
@@ -205,50 +207,28 @@ export default function MonthlyChart({
 
   const hasYearData = monthlyData.some((d) => d.income > 0 || d.expense > 0);
 
+  const controls = (
+    <PeriodFilter
+      embedded
+      year={selectedYear}
+      onYearChange={setSelectedYear}
+      chartMode={chartMode}
+      onChartModeToggle={onChartModeToggle}
+    />
+  );
+
   if (!hasYearData) {
     return (
-      <View style={[cardStyles.card, styles.card]}>
-        <View style={styles.header}>
-          <View style={styles.titleRow}>
-            <View style={styles.titleIcon} testID="monthly-chart-title-icon">
-              <Ionicons name="bar-chart" size={18} color={C.primary} />
-            </View>
-            <Text style={styles.title}>Monthly Net</Text>
-            {onInfoPress && (
-              <TouchableOpacity
-                onPress={onInfoPress}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                testID="monthly-chart-info-btn"
-              >
-                <Ionicons name="information-circle-outline" size={20} color={C.primary} />
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
+      <View style={[cardStyles.card, styles.card]} testID="monthly-chart">
+        {controls}
         <Text style={styles.emptyText}>No transactions in {selectedYear}</Text>
       </View>
     );
   }
 
   return (
-    <View style={[cardStyles.card, styles.card]}>
-      <View style={styles.header}>
-        <View style={styles.titleRow}>
-          <View style={styles.titleIcon} testID="monthly-chart-title-icon">
-            <Ionicons name="bar-chart" size={18} color={C.primary} />
-          </View>
-          <Text style={styles.title}>Monthly Net</Text>
-          {onInfoPress && (
-            <TouchableOpacity
-              onPress={onInfoPress}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              testID="monthly-chart-info-btn"
-            >
-              <Ionicons name="information-circle-outline" size={20} color={C.primary} />
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
+    <View style={[cardStyles.card, styles.card]} testID="monthly-chart">
+      {controls}
 
       <GestureDetector gesture={dragGesture} touchAction="pan-y" userSelect="none">
         <View style={styles.chartWrapper} testID="monthly-chart-drag-area">
@@ -377,34 +357,10 @@ const styles = StyleSheet.create({
     paddingVertical: 32,
     textAlign: 'center',
   },
-  header: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
   tapOverlay: {
     height: CHART_HEIGHT,
     position: 'absolute',
     top: 0,
-  },
-  title: {
-    color: C.textDark,
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  titleIcon: {
-    alignItems: 'center',
-    backgroundColor: C.primaryLight,
-    borderRadius: 10,
-    height: 32,
-    justifyContent: 'center',
-    width: 32,
-  },
-  titleRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 10,
   },
   track: {
     height: CHART_HEIGHT,

@@ -8,7 +8,6 @@ import firebaseService from '@services/firebase';
 import { generateDueRecurring } from '@services/recurring';
 import {
   CategoryChart,
-  PeriodFilter,
   StatisticsCard,
   FloatingActionButton,
   MonthlyChart,
@@ -23,14 +22,8 @@ export default function HomeScreen(): React.ReactElement {
   const scrollRef = useRef<ScrollView>(null);
   const categoryChartY = useRef(0);
   const { selectedUser } = useAuthStore();
-  const {
-    selectedMonth,
-    selectedYear,
-    totalIncome,
-    totalExpense,
-    setSelectedMonth,
-    setSelectedYear,
-  } = useTransactionStore();
+  const { selectedMonth, selectedYear, totalIncome, totalExpense, setSelectedMonth } =
+    useTransactionStore();
   const navigation = useNavigation();
   const [chartMode, setChartMode] = useState<ChartMode>('bar');
 
@@ -97,13 +90,6 @@ export default function HomeScreen(): React.ReactElement {
     setChartMode((mode) => (mode === 'bar' ? 'line' : 'bar'));
   }, []);
 
-  const handleMonthlyInfo = useCallback(() => {
-    Alert.alert(
-      'Monthly Net',
-      'Net amount per month is calculated as income minus expenses for that month in the selected year.'
-    );
-  }, []);
-
   return (
     <View style={styles.container}>
       <ScreenBackground />
@@ -114,24 +100,20 @@ export default function HomeScreen(): React.ReactElement {
         testID="dashboard-scroll"
       >
         <ScreenHeader icon="stats-chart" title="Dashboard" testID="dashboard-header" />
-        <PeriodFilter
-          year={selectedYear}
-          onYearChange={setSelectedYear}
-          chartMode={chartMode}
-          onChartModeToggle={handleChartModeToggle}
-        />
 
         {chartMode === 'bar' ? (
           <MonthlyChart
             onMonthSelect={setSelectedMonth}
             onActiveMonthPress={handleActiveMonthPress}
-            onInfoPress={handleMonthlyInfo}
+            chartMode={chartMode}
+            onChartModeToggle={handleChartModeToggle}
           />
         ) : (
           <MonthlyLineChart
             onMonthSelect={setSelectedMonth}
             onActiveMonthPress={handleActiveMonthPress}
-            onInfoPress={handleMonthlyInfo}
+            chartMode={chartMode}
+            onChartModeToggle={handleChartModeToggle}
           />
         )}
 

@@ -56,12 +56,29 @@ describe('MonthlyLineChart', () => {
     expect(screen.queryByTestId('monthly-line-path')).toBeNull();
   });
 
-  it('renders the title and info button', () => {
-    const onInfoPress = jest.fn();
-    render(<MonthlyLineChart onInfoPress={onInfoPress} />);
-    expect(screen.getByText('Monthly Net')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('monthly-chart-info-btn'));
-    expect(onInfoPress).toHaveBeenCalled();
+  it('renders no "Monthly Net" title', () => {
+    render(<MonthlyLineChart />);
+    expect(screen.queryByText('Monthly Net')).toBeNull();
+    expect(screen.queryByTestId('monthly-line-chart-title-icon')).toBeNull();
+    expect(screen.queryByTestId('monthly-chart-info-btn')).toBeNull();
+  });
+
+  it('renders the chart-mode toggle and year selector inside the card', () => {
+    const onChartModeToggle = jest.fn();
+    seed([tx({ amount: 500000, date: new Date(2026, 2, 10) })]);
+    render(<MonthlyLineChart chartMode="line" onChartModeToggle={onChartModeToggle} />);
+    fireEvent.press(screen.getByTestId('chart-mode-toggle'));
+    expect(onChartModeToggle).toHaveBeenCalledTimes(1);
+    fireEvent.press(screen.getByTestId('period-year-btn'));
+    fireEvent.press(screen.getAllByText('2025')[0]);
+    expect(useTransactionStore.getState().selectedYear).toBe(2025);
+  });
+
+  it('keeps the controls in the empty state', () => {
+    render(<MonthlyLineChart chartMode="line" onChartModeToggle={jest.fn()} />);
+    expect(screen.getByText('No transactions in 2026')).toBeTruthy();
+    expect(screen.getByTestId('chart-mode-toggle')).toBeTruthy();
+    expect(screen.getByTestId('period-year-btn')).toBeTruthy();
   });
 
   it('draws one point and label for each of the 12 months', () => {

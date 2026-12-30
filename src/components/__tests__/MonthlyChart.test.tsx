@@ -96,10 +96,38 @@ beforeEach(() => {
 });
 
 describe('MonthlyChart', () => {
-  it('renders title and info icon when onInfoPress is provided', () => {
-    render(<MonthlyChart onInfoPress={jest.fn()} />);
-    expect(screen.getByText('Monthly Net')).toBeTruthy();
-    expect(screen.getByTestId('monthly-chart-info-btn')).toBeTruthy();
+  it('renders no "Monthly Net" title', () => {
+    render(<MonthlyChart />);
+    expect(screen.queryByText('Monthly Net')).toBeNull();
+    expect(screen.queryByTestId('monthly-chart-title-icon')).toBeNull();
+    expect(screen.queryByTestId('monthly-chart-info-btn')).toBeNull();
+  });
+
+  it('renders the year selector inside the card', () => {
+    render(<MonthlyChart />);
+    expect(screen.getByTestId('period-year-btn')).toBeTruthy();
+    expect(screen.getByText('2026')).toBeTruthy();
+  });
+
+  it('changes the selected year from the in-card year picker', () => {
+    render(<MonthlyChart />);
+    fireEvent.press(screen.getByTestId('period-year-btn'));
+    fireEvent.press(screen.getAllByText('2025')[0]);
+    expect(useTransactionStore.getState().selectedYear).toBe(2025);
+  });
+
+  it('renders the chart-mode toggle inside the card when a handler is given', () => {
+    const onChartModeToggle = jest.fn();
+    render(<MonthlyChart chartMode="bar" onChartModeToggle={onChartModeToggle} />);
+    fireEvent.press(screen.getByTestId('chart-mode-toggle'));
+    expect(onChartModeToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the controls in the empty state', () => {
+    render(<MonthlyChart chartMode="bar" onChartModeToggle={jest.fn()} />);
+    expect(screen.getByText('No transactions in 2026')).toBeTruthy();
+    expect(screen.getByTestId('chart-mode-toggle')).toBeTruthy();
+    expect(screen.getByTestId('period-year-btn')).toBeTruthy();
   });
 
   it('shows empty state when no transactions exist in the year', () => {
@@ -258,13 +286,6 @@ describe('MonthlyChart', () => {
     expect(screen.getByText(formatCurrency(80000))).toBeTruthy();
   });
 
-  it('calls onInfoPress when info icon is pressed', () => {
-    const onInfo = jest.fn();
-    render(<MonthlyChart onInfoPress={onInfo} />);
-    fireEvent.press(screen.getByTestId('monthly-chart-info-btn'));
-    expect(onInfo).toHaveBeenCalledTimes(1);
-  });
-
   it('does not call onMonthSelect when tapping the active bar again', () => {
     const onSelect = jest.fn();
     useTransactionStore.setState({
@@ -289,12 +310,6 @@ describe('MonthlyChart', () => {
 
     const pill = screen.getByTestId('monthly-chart-value-pill');
     expect(within(pill).getByText(formatCurrency(50000))).toBeTruthy();
-  });
-
-  it('renders a mint icon tile next to the title', () => {
-    render(<MonthlyChart />);
-
-    expect(screen.getByTestId('monthly-chart-title-icon')).toBeTruthy();
   });
 
   it('shows only the amount above a tapped bar', () => {

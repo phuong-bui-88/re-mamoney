@@ -11,7 +11,6 @@ jest.mock('@react-navigation/native', () => ({
 
 jest.mock('@components/index', () => ({
   CategoryChart: jest.fn(() => null),
-  PeriodFilter: jest.fn(() => null),
   StatisticsCard: jest.fn(() => null),
   FloatingActionButton: jest.fn(() => null),
   MonthlyChart: jest.fn(() => null),
@@ -42,36 +41,39 @@ beforeEach(() => {
 });
 
 describe('HomeScreen chart mode', () => {
-  it('shows the bar chart by default with a toggle next to the year', () => {
+  it('shows the bar chart by default with the toggle and year controls inside it', () => {
     render(<HomeScreen />);
     expect(renderCount('MonthlyChart')).toBeGreaterThan(0);
     expect(renderCount('MonthlyLineChart')).toBe(0);
-    expect(lastProps('PeriodFilter').chartMode).toBe('bar');
-    expect(typeof lastProps('PeriodFilter').onChartModeToggle).toBe('function');
+    expect(lastProps('MonthlyChart').chartMode).toBe('bar');
+    expect(typeof lastProps('MonthlyChart').onChartModeToggle).toBe('function');
   });
 
   it('hides the bar chart and shows the line chart after toggling', () => {
     render(<HomeScreen />);
+    const toggle = lastProps('MonthlyChart').onChartModeToggle;
     mocks.MonthlyChart.mockClear();
     act(() => {
-      lastProps('PeriodFilter').onChartModeToggle();
+      toggle();
     });
-    expect(lastProps('PeriodFilter').chartMode).toBe('line');
+    expect(lastProps('MonthlyLineChart').chartMode).toBe('line');
     expect(renderCount('MonthlyLineChart')).toBeGreaterThan(0);
     expect(renderCount('MonthlyChart')).toBe(0);
   });
 
   it('goes back to the bar chart on a second toggle', () => {
     render(<HomeScreen />);
+    const toggleToLine = lastProps('MonthlyChart').onChartModeToggle;
     act(() => {
-      lastProps('PeriodFilter').onChartModeToggle();
+      toggleToLine();
     });
+    const toggleToBar = lastProps('MonthlyLineChart').onChartModeToggle;
     mocks.MonthlyLineChart.mockClear();
     mocks.MonthlyChart.mockClear();
     act(() => {
-      lastProps('PeriodFilter').onChartModeToggle();
+      toggleToBar();
     });
-    expect(lastProps('PeriodFilter').chartMode).toBe('bar');
+    expect(lastProps('MonthlyChart').chartMode).toBe('bar');
     expect(renderCount('MonthlyChart')).toBeGreaterThan(0);
     expect(renderCount('MonthlyLineChart')).toBe(0);
   });
@@ -79,10 +81,10 @@ describe('HomeScreen chart mode', () => {
   it('passes the month-select handler to the line chart', () => {
     render(<HomeScreen />);
     act(() => {
-      lastProps('PeriodFilter').onChartModeToggle();
+      lastProps('MonthlyChart').onChartModeToggle();
     });
     expect(typeof lastProps('MonthlyLineChart').onMonthSelect).toBe('function');
-    expect(typeof lastProps('MonthlyLineChart').onInfoPress).toBe('function');
+    expect(typeof lastProps('MonthlyLineChart').onChartModeToggle).toBe('function');
   });
 
   it('active_month_tap_navigates_to_transactions', () => {
@@ -93,8 +95,9 @@ describe('HomeScreen chart mode', () => {
     expect(mockNavigate).toHaveBeenCalledWith('Transactions');
 
     mockNavigate.mockClear();
+    const toggle = lastProps('MonthlyChart').onChartModeToggle;
     act(() => {
-      lastProps('PeriodFilter').onChartModeToggle();
+      toggle();
     });
     act(() => {
       lastProps('MonthlyLineChart').onActiveMonthPress(4);
@@ -118,7 +121,7 @@ describe('HomeScreen h1 style', () => {
     expect(renderCount('ScreenBackground')).toBeGreaterThan(0);
   });
 
-  it('puts the header first inside the scroll, before the period filter', () => {
+  it('puts the header first inside the scroll, before the chart card', () => {
     const { getByTestId, toJSON } = render(<HomeScreen />);
     const tree = JSON.stringify(toJSON());
 
@@ -126,7 +129,7 @@ describe('HomeScreen h1 style', () => {
     expect(getByTestId('dashboard-scroll')).toBeTruthy();
     expect(tree.indexOf('dashboard-header')).toBeGreaterThan(tree.indexOf('dashboard-scroll'));
     expect(mocks.ScreenHeader.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.PeriodFilter.mock.invocationCallOrder[0]
+      mocks.MonthlyChart.mock.invocationCallOrder[0]
     );
   });
 });

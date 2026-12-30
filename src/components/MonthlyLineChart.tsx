@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { View, Text, StyleSheet, Dimensions, TouchableOpacity, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Dimensions, Pressable } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedProps,
@@ -7,11 +7,11 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { G, Line, Path, Circle, Text as SvgText } from 'react-native-svg';
-import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { C } from '@theme/index';
 import { cardStyles } from '@styles/index';
 import { useTransactionStore } from '@store/index';
 import { getMonthlyTotals, formatCurrency } from '@utils/currency';
+import PeriodFilter, { ChartMode } from './PeriodFilter';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -57,15 +57,17 @@ interface MonthlyLineChartProps {
   onMonthSelect?: (month: number) => void;
   /** Tapping the month that is already active (e.g. to open its calendar). */
   onActiveMonthPress?: (month: number) => void;
-  onInfoPress?: () => void;
+  chartMode?: ChartMode;
+  onChartModeToggle?: () => void;
 }
 
 export default function MonthlyLineChart({
   onMonthSelect,
   onActiveMonthPress,
-  onInfoPress,
+  chartMode,
+  onChartModeToggle,
 }: MonthlyLineChartProps): React.ReactElement {
-  const { allTransactions, selectedYear, selectedMonth } = useTransactionStore();
+  const { allTransactions, selectedYear, selectedMonth, setSelectedYear } = useTransactionStore();
 
   const monthlyData = useMemo(
     () => getMonthlyTotals(allTransactions, selectedYear),
@@ -123,30 +125,20 @@ export default function MonthlyLineChart({
 
   const hasYearData = monthlyData.some((d) => d.income > 0 || d.expense > 0);
 
-  const header = (
-    <View style={styles.header}>
-      <View style={styles.titleRow}>
-        <View style={styles.titleIcon} testID="monthly-line-chart-title-icon">
-          <Ionicons name="analytics" size={18} color={C.primary} />
-        </View>
-        <Text style={styles.title}>Monthly Net</Text>
-        {onInfoPress && (
-          <TouchableOpacity
-            onPress={onInfoPress}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            testID="monthly-chart-info-btn"
-          >
-            <Ionicons name="information-circle-outline" size={20} color={C.primary} />
-          </TouchableOpacity>
-        )}
-      </View>
-    </View>
+  const controls = (
+    <PeriodFilter
+      embedded
+      year={selectedYear}
+      onYearChange={setSelectedYear}
+      chartMode={chartMode}
+      onChartModeToggle={onChartModeToggle}
+    />
   );
 
   if (!hasYearData) {
     return (
       <View style={[cardStyles.card, styles.card]} testID="monthly-line-chart">
-        {header}
+        {controls}
         <Text style={styles.emptyText}>No transactions in {selectedYear}</Text>
       </View>
     );
@@ -160,7 +152,7 @@ export default function MonthlyLineChart({
 
   return (
     <View style={[cardStyles.card, styles.card]} testID="monthly-line-chart">
-      {header}
+      {controls}
       <View>
         <Svg width={CHART_WIDTH} height={CHART_HEIGHT}>
           <G>
@@ -263,33 +255,9 @@ const styles = StyleSheet.create({
     paddingVertical: 32,
     textAlign: 'center',
   },
-  header: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
   tapOverlay: {
     height: CHART_HEIGHT,
     position: 'absolute',
     top: 0,
-  },
-  title: {
-    color: C.textDark,
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  titleIcon: {
-    alignItems: 'center',
-    backgroundColor: C.primaryLight,
-    borderRadius: 10,
-    height: 32,
-    justifyContent: 'center',
-    width: 32,
-  },
-  titleRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 10,
   },
 });
