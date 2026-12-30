@@ -32,7 +32,6 @@ jest.mock('@react-navigation/native', () => {
 
 jest.mock('@components/index', () => ({
   MonthCalendar: jest.fn(() => null),
-  FilteredTransactionList: jest.fn(() => null),
   FloatingActionButton: jest.fn(() => null),
   ScrollToTopButton: jest.fn(() => null),
   DayTransactionsModal: jest.fn(() => null),
@@ -337,34 +336,12 @@ describe('TransactionListScreen', () => {
     expect(lastProps('DayTransactionsModal').date).toBeNull();
   });
 
-  it('renders the History section as a month list, newest first', () => {
+  it('does not render a History section', () => {
     (firebaseService.subscribeToTransactions as jest.Mock).mockReturnValue(jest.fn());
 
     render(<TransactionListScreen />);
 
-    expect(screen.getByText('History')).toBeTruthy();
-    const listMock = jest.requireMock('@components/index').FilteredTransactionList;
-    const props = listMock.mock.calls[listMock.mock.calls.length - 1][0];
-    expect(props.filterMode).toBe('month');
-    expect(props.sortOrder).toBe('desc');
-    expect(typeof props.onTransactionPress).toBe('function');
-  });
-
-  it('opens EditTransaction when a History row is pressed', () => {
-    const { __mockNavigate: mockNavigate } = jest.requireMock('@react-navigation/native');
-    (firebaseService.subscribeToTransactions as jest.Mock).mockReturnValue(jest.fn());
-
-    render(<TransactionListScreen />);
-
-    const listMock = jest.requireMock('@components/index').FilteredTransactionList;
-    const props = listMock.mock.calls[listMock.mock.calls.length - 1][0];
-    act(() => {
-      props.onTransactionPress({ id: 'tx-9' });
-    });
-
-    expect(mockNavigate).toHaveBeenCalledWith('EditTransaction', {
-      transactionId: 'tx-9',
-    });
+    expect(screen.queryByText('History')).toBeNull();
   });
 
   it('does not render a search input', () => {

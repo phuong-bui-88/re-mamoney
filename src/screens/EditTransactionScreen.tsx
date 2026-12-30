@@ -36,6 +36,7 @@ import {
 } from '@utils/categories';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { C } from '@theme/index';
+import type { TransactionType } from '@/types';
 
 const LABEL_WIDTH = 90;
 
@@ -69,6 +70,7 @@ export default function EditTransactionScreen(): React.ReactElement | null {
     ? (initialAmount / 1000).toString()
     : initialAmount.toString();
 
+  const [type, setType] = useState<TransactionType>(transaction?.type ?? 'expense');
   const [description, setDescription] = useState(transaction?.description ?? '');
   const [amountInput, setAmountInput] = useState(initialInput);
   const [multiplyBy1000, setMultiplyBy1000] = useState(initialMultiply);
@@ -86,7 +88,7 @@ export default function EditTransactionScreen(): React.ReactElement | null {
 
   if (!transaction) return null;
 
-  const isExpense = transaction.type === 'expense';
+  const isExpense = type === 'expense';
   const categoryKeys = isExpense ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
   const categoryOptions = categoryKeys.map((key) => ({
     key,
@@ -138,6 +140,7 @@ export default function EditTransactionScreen(): React.ReactElement | null {
     setIsSaving(true);
     try {
       await useTransactionStore.getState().updateTransaction(transaction.id, {
+        type,
         description: trimmedDesc,
         amount: finalAmount,
         category: selectedCategory,
@@ -188,7 +191,7 @@ export default function EditTransactionScreen(): React.ReactElement | null {
         <View style={styles.fieldRow}>
           <Text style={styles.label}>Amount:</Text>
           <View style={styles.amountCol}>
-            <View style={styles.amountRow}>
+            <View style={styles.amountRow} testID="edit-amount-row">
               <TextInput
                 style={[styles.input, styles.amountInput]}
                 value={amountInput}
@@ -197,15 +200,13 @@ export default function EditTransactionScreen(): React.ReactElement | null {
                 placeholder="0"
                 placeholderTextColor={C.textLight}
               />
-              <View style={styles.checkboxRow}>
-                <Switch
-                  value={multiplyBy1000}
-                  onValueChange={setMultiplyBy1000}
-                  trackColor={{ false: C.border, true: C.blue }}
-                  thumbColor={C.white}
-                />
-                <Text style={styles.checkboxLabel}>Add &apos;000</Text>
-              </View>
+              <Switch
+                testID="edit-amount-multiply"
+                value={multiplyBy1000}
+                onValueChange={setMultiplyBy1000}
+                trackColor={{ false: C.border, true: C.blue }}
+                thumbColor={C.white}
+              />
             </View>
             <Text style={styles.preview}>Preview: {preview}</Text>
           </View>
@@ -213,11 +214,17 @@ export default function EditTransactionScreen(): React.ReactElement | null {
 
         <View style={styles.fieldRow}>
           <Text style={styles.label}>Type:</Text>
-          <View
+          <TouchableOpacity
+            testID="edit-type-toggle"
+            onPress={() => setType((t) => (t === 'expense' ? 'income' : 'expense'))}
             style={[
               styles.typeBadge,
               { backgroundColor: isExpense ? C.expenseLight : C.incomeLight },
             ]}
+            accessibilityRole="button"
+            accessibilityLabel={isExpense ? 'Expense' : 'Income'}
+            accessibilityHint={isExpense ? 'Switch to Income' : 'Switch to Expense'}
+            activeOpacity={0.7}
           >
             <Ionicons
               name={isExpense ? 'arrow-down-outline' : 'arrow-up-outline'}
@@ -227,7 +234,7 @@ export default function EditTransactionScreen(): React.ReactElement | null {
             <Text style={[styles.typeBadgeText, { color: isExpense ? C.expense : C.income }]}>
               {isExpense ? 'Expense' : 'Income'}
             </Text>
-          </View>
+          </TouchableOpacity>
         </View>
 
         {transaction.recurringId && (
@@ -364,6 +371,7 @@ export const styles = StyleSheet.create({
   amountInput: {
     flex: 1,
     marginRight: 12,
+    minWidth: 0,
   },
   amountRow: {
     alignItems: 'center',
@@ -395,15 +403,6 @@ export const styles = StyleSheet.create({
     color: C.textDark,
     flex: 1,
     fontSize: 15,
-  },
-  checkboxLabel: {
-    color: C.textDark,
-    fontSize: 13,
-    marginLeft: 6,
-  },
-  checkboxRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
   },
   container: {
     backgroundColor: C.bg,

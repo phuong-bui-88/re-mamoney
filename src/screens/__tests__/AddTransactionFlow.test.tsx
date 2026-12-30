@@ -16,7 +16,6 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('@components/index', () => ({
   MonthCalendar: jest.fn(() => null),
   SegmentedControl: jest.fn(() => null),
-  FilteredTransactionList: jest.requireActual('../../components/FilteredTransactionList').default,
   FloatingActionButton: jest.fn(() => null),
   ScrollToTopButton: jest.fn(() => null),
   DayTransactionsModal: jest.fn(() => null),
@@ -93,7 +92,5 @@ describe('AddTransactionFlow', () => {
     expect(
       within(screen.getByTestId('net-total-card')).getByText(/-50\.000/)
     ).toBeTruthy();
-    // The History list also renders the transaction row.
-    expect(screen.getByText('Lunch')).toBeTruthy();
   });
 });

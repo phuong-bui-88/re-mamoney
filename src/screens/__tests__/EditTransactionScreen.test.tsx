@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react-native';
 import EditTransactionScreen from '@screens/EditTransactionScreen';
 import { useTransactionStore } from '@store/index';
 import { useTourStore } from '@store/tourStore';
@@ -85,6 +85,54 @@ describe('EditTransactionScreen', () => {
     expect(screen.getByDisplayValue('50')).toBeTruthy();
     expect(screen.getByText('Expense')).toBeTruthy();
     expect(screen.getByText('Food')).toBeTruthy();
+  });
+
+  it('shows a bare switch outside the amount input with no 000 label', () => {
+    render(<EditTransactionScreen />);
+
+    expect(screen.queryByText(/Add '000'/)).toBeNull();
+
+    const amountInput = screen.getByDisplayValue('50');
+    expect(StyleSheet.flatten(amountInput.props.style).borderWidth).toBe(1);
+
+    const row = screen.getByTestId('edit-amount-row');
+    expect(within(row).getByTestId('edit-amount-multiply')).toBeTruthy();
+    expect(within(row).queryByText(/Add '000'/)).toBeNull();
+  });
+
+  it('type toggle shows the current type for an expense transaction', () => {
+    render(<EditTransactionScreen />);
+
+    expect(screen.getByTestId('edit-type-toggle')).toBeTruthy();
+    expect(screen.getByText('Expense')).toBeTruthy();
+    expect(screen.queryByText('Income')).toBeNull();
+  });
+
+  it('tapping the type toggle flips to income and save sends the new type', async () => {
+    render(<EditTransactionScreen />);
+
+    fireEvent.press(screen.getByTestId('edit-type-toggle'));
+    expect(screen.getByText('Income')).toBeTruthy();
+    expect(screen.queryByText('Expense')).toBeNull();
+
+    fireEvent.press(screen.getByText('Save Changes'));
+
+    await waitFor(() => {
+      expect(firebaseService.updateTransaction).toHaveBeenCalledWith(
+        'tx-1',
+        expect.objectContaining({ type: 'income', category: 'food' })
+      );
+    });
+  });
+
+  it('category picker lists income categories after flipping type', () => {
+    render(<EditTransactionScreen />);
+
+    fireEvent.press(screen.getByTestId('edit-type-toggle'));
+    fireEvent.press(screen.getByText('Food'));
+
+    expect(screen.getByText('salary')).toBeTruthy();
+    expect(screen.queryByText('Food & Dining')).toBeNull();
   });
 
   it('renders in-screen header, all five field labels and the save button', () => {
