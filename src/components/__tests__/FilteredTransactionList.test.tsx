@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import FilteredTransactionList from '@components/FilteredTransactionList';
 import TransactionRow from '@components/TransactionRow';
@@ -802,6 +802,14 @@ describe('FilteredTransactionList – card variant (day popup)', () => {
   it('renders rows as cards with amount pills', () => {
     render(<FilteredTransactionList filterMode="day" selectedDate={day} variant="card" />);
     expect(screen.getAllByTestId('amount-pill')).toHaveLength(3);
+  });
+
+  it('uses primary accents for the group container and GROUP label', () => {
+    render(<FilteredTransactionList filterMode="day" selectedDate={day} variant="card" />);
+    const group = screen.getByTestId('group-g1');
+    expect(StyleSheet.flatten(group.props.style).backgroundColor).toBe('#E0F2F1');
+    const label = within(screen.getByTestId('group-toggle-g1')).getByText('GROUP');
+    expect(StyleSheet.flatten(label.props.style).color).toBe('#00BFA5');
   });
 
   it('default variant keeps the old group header with no toggle', () => {

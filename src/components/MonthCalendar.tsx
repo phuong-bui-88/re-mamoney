@@ -175,7 +175,7 @@ export default function MonthCalendar({
           activeOpacity={0.7}
           testID="calendar-header"
         >
-          <Ionicons name="calendar-outline" size={22} color={C.primary} />
+          <Ionicons name="calendar-outline" size={22} color={C.green} />
           <Text style={styles.headerText}>
             {MONTHS_SHORT[month]} {year}
           </Text>
@@ -236,7 +236,7 @@ export default function MonthCalendar({
                       >
                         {hasRecurring && (
                           <View style={styles.recurringMark} testID={`day-recurring-${day}`}>
-                            <Ionicons name="repeat" size={12} color={C.blue} />
+                            <Ionicons name="repeat" size={12} color={C.green} />
                           </View>
                         )}
                         <View
@@ -322,7 +322,7 @@ export default function MonthCalendar({
                   <Text style={[styles.yearItemText, y === year && styles.yearItemTextActive]}>
                     {String(y)}
                   </Text>
-                  {y === year && <Ionicons name="checkmark" size={20} color={C.primary} />}
+                  {y === year && <Ionicons name="checkmark" size={20} color={C.green} />}
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -409,7 +409,7 @@ const styles = StyleSheet.create({
     color: C.green,
   },
   matchingDot: {
-    backgroundColor: C.primary,
+    backgroundColor: C.green,
     borderRadius: 2,
     height: 4,
     width: 4,
@@ -434,15 +434,15 @@ const styles = StyleSheet.create({
     width: '32%',
   },
   monthItemActive: {
-    backgroundColor: C.primaryLight,
-    borderColor: C.primary,
+    backgroundColor: C.greenLight,
+    borderColor: C.green,
   },
   monthItemText: {
     color: C.textDark,
     fontSize: 14,
   },
   monthItemTextActive: {
-    color: C.primary,
+    color: C.green,
     fontWeight: '700',
   },
   navButton: {
@@ -492,14 +492,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   selectedWrap: {
-    backgroundColor: C.primary,
+    backgroundColor: C.green,
   },
   todayText: {
-    color: C.primary,
+    color: C.green,
     fontWeight: '700',
   },
   todayWrap: {
-    borderColor: C.primary,
+    borderColor: C.green,
     borderWidth: 1.5,
   },
   weekRow: {
@@ -525,14 +525,14 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   yearItemActive: {
-    backgroundColor: C.primaryLight,
+    backgroundColor: C.greenLight,
   },
   yearItemText: {
     color: C.textDark,
     fontSize: 15,
   },
   yearItemTextActive: {
-    color: C.primary,
+    color: C.green,
     fontWeight: '600',
   },
   yearList: {

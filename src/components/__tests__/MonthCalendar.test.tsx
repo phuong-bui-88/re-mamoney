@@ -329,6 +329,15 @@ describe('MonthCalendar', () => {
       expect(bg('day-pill-11')).toBe(C.incomeLight);
       expect(bg('day-pill-12')).toBeUndefined();
     });
+
+    it('uses green accents for the selected day, today ring and matching dot', () => {
+      render(<MonthCalendar {...defaultProps} selectedDay={18} matchingDays={[5]} />);
+
+      expect(bg('selected-circle')).toBe(C.green);
+      expect(bg('matching-dot')).toBe(C.green);
+      const todayStyle = StyleSheet.flatten(screen.getByTestId('today-circle').props.style);
+      expect(todayStyle.borderColor).toBe(C.green);
+    });
   });
 
   describe('swipe to change month', () => {

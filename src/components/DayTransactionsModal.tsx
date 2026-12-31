@@ -95,7 +95,7 @@ export default function DayTransactionsModal({
                 <>
                   <View style={styles.header}>
                     <View style={styles.headerIcon}>
-                      <Ionicons name="calendar-outline" size={20} color={C.blue} />
+                      <Ionicons name="calendar-outline" size={20} color={C.primary} />
                     </View>
                     <View style={styles.headerText}>
                       <Text style={styles.title} numberOfLines={1}>
@@ -197,7 +197,7 @@ export default function DayTransactionsModal({
 export const styles = StyleSheet.create({
   addBtn: {
     alignItems: 'center',
-    backgroundColor: C.blue,
+    backgroundColor: C.primary,
     borderRadius: 22,
     elevation: 3,
     flexDirection: 'row',
@@ -205,7 +205,7 @@ export const styles = StyleSheet.create({
     height: 44,
     justifyContent: 'center',
     marginTop: 8,
-    shadowColor: C.blue,
+    shadowColor: C.primary,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.3,
     shadowRadius: 12,
@@ -242,7 +242,7 @@ export const styles = StyleSheet.create({
   },
   headerIcon: {
     alignItems: 'center',
-    backgroundColor: C.blueLight,
+    backgroundColor: C.primaryLight,
     borderRadius: 20,
     height: 40,
     justifyContent: 'center',

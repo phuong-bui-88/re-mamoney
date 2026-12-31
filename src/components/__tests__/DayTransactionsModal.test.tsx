@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { render, screen, fireEvent, within } from '@testing-library/react-native';
 import { useAuthStore } from '@store/index';
 import DayTransactionsModal, { formatDayTitle } from '@components/DayTransactionsModal';
@@ -93,6 +93,16 @@ describe('DayTransactionsModal', () => {
     render(<DayTransactionsModal date={new Date(2026, 6, 10)} onClose={jest.fn()} />);
     const style = StyleSheet.flatten(screen.getByTestId('day-modal-add').props.style);
     expect(style.height).toBeLessThanOrEqual(48);
+  });
+
+  it('uses primary accents for the Add button and header icon', () => {
+    render(<DayTransactionsModal date={new Date(2026, 6, 10)} onClose={jest.fn()} />);
+    const addStyle = StyleSheet.flatten(screen.getByTestId('day-modal-add').props.style);
+    expect(addStyle.backgroundColor).toBe(C.primary);
+    const iconWrap = screen
+      .UNSAFE_getAllByType(View)
+      .find((v) => StyleSheet.flatten(v.props.style)?.backgroundColor === C.primaryLight);
+    expect(iconWrap).toBeTruthy();
   });
 
   it('shows the day rows as cards', () => {

@@ -133,4 +133,11 @@ describe('TransactionRow — recurring tag', () => {
     );
     expect(screen.getByText('Every month')).toBeTruthy();
   });
+
+  it('recurring tag text uses the primary color', () => {
+    render(<TransactionRow transaction={recurringTx} variant="card" />);
+    const tag = screen.getByTestId('recurring-tag-r-1');
+    const label = within(tag).getByText('Every week');
+    expect(StyleSheet.flatten(label.props.style).color).toBe(C.primary);
+  });
 });

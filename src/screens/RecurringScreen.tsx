@@ -223,7 +223,7 @@ export default function RecurringScreen(): React.ReactElement {
             <Ionicons
               name={allTicked ? 'checkbox' : 'square-outline'}
               size={22}
-              color={allTicked ? C.blue : C.textLight}
+              color={allTicked ? C.primary : C.textLight}
             />
             <Text style={styles.selectAllText}>{allTicked ? 'Clear' : 'Select all'}</Text>
           </TouchableOpacity>
@@ -274,7 +274,7 @@ export default function RecurringScreen(): React.ReactElement {
                     <Ionicons
                       name={ticked ? 'checkbox' : 'square-outline'}
                       size={22}
-                      color={ticked ? C.blue : C.textLight}
+                      color={ticked ? C.primary : C.textLight}
                     />
                   </View>
                 )}
@@ -311,7 +311,7 @@ export default function RecurringScreen(): React.ReactElement {
                   value={on}
                   onValueChange={(v) => handleSwitch(rule, v)}
                   disabled={rule.id in pending}
-                  trackColor={{ false: C.border, true: C.blue }}
+                  trackColor={{ false: C.border, true: C.primary }}
                   thumbColor={C.white}
                   accessibilityLabel={`${on ? 'Disable' : 'Enable'} ${t.description}`}
                   style={styles.switch}
@@ -395,7 +395,7 @@ export default function RecurringScreen(): React.ReactElement {
 const styles = StyleSheet.create({
   addButton: {
     alignItems: 'center',
-    backgroundColor: C.blue,
+    backgroundColor: C.primary,
     borderRadius: 16,
     flexDirection: 'row',
     gap: 6,
@@ -491,7 +491,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   headerActionText: {
-    color: C.blue,
+    color: C.primary,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -526,7 +526,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   ruleNext: {
-    color: C.blue,
+    color: C.primary,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -534,7 +534,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   ruleTicked: {
-    borderColor: C.blue,
+    borderColor: C.primary,
     borderWidth: 2,
   },
   ruleTitle: {

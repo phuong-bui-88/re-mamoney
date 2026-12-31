@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   groupContainer: {
-    backgroundColor: C.primaryLight,
+    backgroundColor: T.primaryLight,
     borderRadius: 12,
     marginBottom: 8,
     marginHorizontal: 16,
@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
   groupHeaderLabel: {
-    color: C.primary,
+    color: T.primary,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 1,

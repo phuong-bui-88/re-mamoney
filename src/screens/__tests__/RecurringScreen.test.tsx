@@ -1,6 +1,8 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import RecurringScreen, { sortRules } from '@screens/RecurringScreen';
+import { C } from '@theme/index';
 import firebaseService from '@services/firebase';
 import { useAuthStore } from '@store/index';
 import type { RecurringRule } from '@/types';
@@ -345,6 +347,15 @@ describe('RecurringScreen', () => {
     expect(
       within(screen.getByTestId('recurring-message')).getByText('1 item could not be deleted')
     ).toBeTruthy();
+  });
+
+  it('uses the primary teal for the add button and next-date accents', () => {
+    render(<RecurringScreen />);
+    showRules([rule('r1')]);
+    const addStyle = StyleSheet.flatten(screen.getByTestId('recurring-add').props.style);
+    expect(addStyle.backgroundColor).toBe(C.primary);
+    const nextStyle = StyleSheet.flatten(screen.getByTestId('recurring-next-r1').props.style);
+    expect(nextStyle.color).toBe(C.primary);
   });
 
   it('cancel_leaves_select_mode_and_clears_ticks', () => {

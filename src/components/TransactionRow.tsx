@@ -59,7 +59,7 @@ export default function TransactionRow({
   // A copy made by a recurring rule is tagged "⟳ Every week" so it stands out from normal rows.
   const recurringTag = transaction.recurringId ? (
     <View style={styles.recurringTag} testID={`recurring-tag-${transaction.id}`}>
-      <Ionicons name="repeat" size={11} color={T.blue} />
+      <Ionicons name="repeat" size={11} color={T.primary} />
       <Text style={styles.recurringText}>
         {RECURRENCE_LABELS[transaction.recurrence ?? 'monthly']}
       </Text>
@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   recurringText: {
-    color: T.blue,
+    color: T.primary,
     fontSize: 12,
     fontWeight: '600',
   },
