@@ -50,7 +50,7 @@ is not a guarantee it still works.
 
 ## Notes
 
-- Tab bar labels: `Dashboard`, `Transactions`, `Ask AI`, `Settings`. The tab bar floats (rounded, absolute); the active tab shows `tab-underline`. Tabs are hard to click by text (hidden duplicate text); click the label by position. Verified 2026-12-09 · `.verify/tabbar-ask.png`, `.verify/tabbar-settings.png`.
+- Tab bar labels: `Dashboard`, `Transactions`, `Recurring`, `Settings`. The tab bar floats (rounded, absolute); the active tab shows `tab-underline`. The Settings tab icon is the signed-in user's avatar (`profile-tab-avatar` photo / `profile-tab-initial` letter / `person-outline` fallback, verified 2026-12-30 · `.verify/settings-tab-avatar.png`). Tabs are hard to click by text (hidden duplicate text); click the label by position. Verified 2026-12-09 · `.verify/tabbar-ask.png`, `.verify/tabbar-settings.png`.
   `AddTransaction` and `EditTransaction` are stack/hidden screens — reach them
   via the FAB / transaction items, not the tab bar.
 - Add Transaction parses natural language locally first

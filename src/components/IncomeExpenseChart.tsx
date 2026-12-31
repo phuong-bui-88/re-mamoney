@@ -34,10 +34,7 @@ export default function IncomeExpenseChart(): React.ReactElement {
   );
 
   const { maxTick, ticks } = useMemo(() => {
-    const largest = Math.max(
-      ...monthlyData.map((d) => Math.max(d.income, d.expense)),
-      0
-    );
+    const largest = Math.max(...monthlyData.map((d) => Math.max(d.income, d.expense)), 0);
     const step = niceStep(largest > 0 ? largest : EMPTY_SCALE_MAX);
     const max = Math.max(Math.ceil(largest / step) * step, step);
     const out: number[] = [];

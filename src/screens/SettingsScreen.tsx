@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   },
   signOutButton: {
     alignItems: 'center',
-    backgroundColor: C.red,
+    backgroundColor: C.expenseLight,
     borderRadius: 16,
     elevation: 3,
     flexDirection: 'row',
@@ -112,13 +112,13 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 16,
     paddingVertical: 16,
-    shadowColor: C.red,
+    shadowColor: C.expenseStrong,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.25,
     shadowRadius: 12,
   },
   signOutText: {
-    color: C.white,
+    color: C.expenseStrong,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -269,7 +269,7 @@ export default function SettingsScreen(): React.ReactElement {
         )}
 
         <TouchableOpacity style={styles.signOutButton} onPress={signOut} testID="sign-out-button">
-          <Ionicons name="log-out-outline" size={20} color={C.white} />
+          <Ionicons name="log-out-outline" size={20} color={C.expenseStrong} />
           <Text style={styles.signOutText}>Sign Out</Text>
         </TouchableOpacity>
       </ScrollView>

@@ -89,8 +89,6 @@ describe('AddTransactionFlow', () => {
 
     render(<TransactionListScreen />);
 
-    expect(
-      within(screen.getByTestId('net-total-card')).getByText(/-50\.000/)
-    ).toBeTruthy();
+    expect(within(screen.getByTestId('net-total-card')).getByText(/-50\.000/)).toBeTruthy();
   });
 });

@@ -8,7 +8,10 @@ interface YearSelectorProps {
   onYearChange: (year: number) => void;
 }
 
-export default function YearSelector({ year, onYearChange }: YearSelectorProps): React.ReactElement {
+export default function YearSelector({
+  year,
+  onYearChange,
+}: YearSelectorProps): React.ReactElement {
   const [yearOpen, setYearOpen] = useState(false);
 
   const currentYear = new Date().getFullYear();

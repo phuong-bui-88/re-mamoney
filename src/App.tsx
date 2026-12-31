@@ -10,6 +10,7 @@ import LoginScreen from '@screens/LoginScreen';
 import RecurringScreen from '@screens/RecurringScreen';
 import SettingsScreen from '@screens/SettingsScreen';
 import TransactionListScreen from '@screens/TransactionListScreen';
+import ProfileTabIcon from '@components/ProfileTabIcon';
 import TabBarLabel from '@components/TabBarLabel';
 import TourCard from '@components/TourCard';
 import { TAB_BAR_CLEARANCE, TAB_BAR_HEIGHT, TAB_BAR_INSET } from '@theme/index';
@@ -148,8 +149,8 @@ function HomeTabNavigator() {
             tabBarLabel: ({ focused, color }) => (
               <TabBarLabel label="Settings" focused={focused} color={color} />
             ),
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="settings-outline" size={size} color={color} />
+            tabBarIcon: ({ color, size, focused }) => (
+              <ProfileTabIcon color={color} size={size} focused={focused} />
             ),
           }}
         />

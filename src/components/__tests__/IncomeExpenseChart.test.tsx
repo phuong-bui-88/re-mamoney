@@ -16,8 +16,7 @@ jest.mock('react-native-svg', () => {
     default: passthrough,
     G: passthrough,
     Line: () => null,
-    Rect: (props: Record<string, unknown>) =>
-      React.createElement(View, { testID: props.testID }),
+    Rect: (props: Record<string, unknown>) => React.createElement(View, { testID: props.testID }),
     Text: ({ children }: { children?: React.ReactNode }) =>
       React.createElement(Text, null, children),
   };
